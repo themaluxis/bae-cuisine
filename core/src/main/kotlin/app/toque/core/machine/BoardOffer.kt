@@ -100,6 +100,14 @@ object BoardOffer {
         return setting.copy(temperatureLevel = codec.levelAtMost(celsius), smartTemperatureLevel = boardLevel)
     }
 
+    /**
+     * Le degré de la table de **la base** le plus proche de [askedC] sans le dépasser, 0 (sans chauffe)
+     * au pire. Une recette peut demander 42 °C, que ni l'une ni l'autre table ne tient : passer par la
+     * table de l'application ferait retomber à 37 °C un Smart qui sait tenir 40 °C.
+     */
+    fun boardDegreeAtMost(askedC: Int, codec: BoardCodec): Int =
+        codec.boardTemperaturesC.lastOrNull { it <= askedC } ?: 0
+
     /** Le programme peut-il être proposé sur cette base. */
     fun offers(spec: JobSpec, codec: BoardCodec): Boolean = boardRefusal(spec, codec) == null
 

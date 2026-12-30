@@ -38,6 +38,7 @@ import app.toque.core.machine.Verdict
 import app.toque.core.machine.VendorReturn
 import app.toque.core.update.ApkUpload
 import app.toque.core.update.UploadSlot
+import app.toque.core.protocol.BoardCodec
 import app.toque.machine.MachineClient
 import app.toque.recipes.LidlSync
 import app.toque.recipes.SyncService
@@ -481,6 +482,7 @@ class MainActivity : Activity() {
     /** Onglet de la barre de gauche : l'écran demandé, posé sur l'accueil. */
     fun openTab(key: String) {
         if (current?.canLeave() == false) return
+        dropStaleTabs()
         val t0 = android.os.SystemClock.elapsedRealtime()
         // un seul affichage : l'accueil n'est pas redessiné au passage
         if (key == "accueil") home() else if (stack.size > 1) { hideKeyboard(); while (stack.size > 1) stack.removeAt(stack.size - 1).onHide() }
@@ -497,6 +499,19 @@ class MainActivity : Activity() {
     private var recipesTab: RecipesScreen? = null
     private var robotTab: RobotScreen? = null
     private var weekTab: WeekScreen? = null
+    private var tabsCodec: BoardCodec? = null
+
+    /**
+     * L'onglet Robot ne montre que les fonctions que la base exécuterait, mais il est construit une fois
+     * (`Screen.view` est paresseux). Au changement de mode de liaison, le codec change : l'onglet gardé
+     * montrerait encore les boutons de l'ancienne base. On le jette, il se reconstruira.
+     */
+    private fun dropStaleTabs() {
+        val c = app.codec
+        if (tabsCodec === c) return
+        if (tabsCodec != null) robotTab = null
+        tabsCodec = c
+    }
 
     private fun show(s: Screen) {
         rail.visibility = if (s.wide) View.GONE else View.VISIBLE
