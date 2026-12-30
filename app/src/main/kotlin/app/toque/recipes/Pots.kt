@@ -59,12 +59,12 @@ class Pots(json: String) {
     fun covers(name: String, owned: Collection<String>): Boolean = alternatives(Ingredient(name = name), owned).isNotEmpty()
 
     /** Remplacements à rappeler pendant une étape : ingrédients nommés dans son texte. */
-    fun forStep(r: Recipe, text: String, owned: Collection<String>): List<Pair<String, String>> {
+    fun forStep(r: Recipe, text: String, owned: Collection<String>, scale: Double = 1.0): List<Pair<String, String>> {
         if (owned.isEmpty() || text.isBlank()) return emptyList()
         val words = Norm.of(text).split(NOT_WORD).filter { it.isNotEmpty() }.map { stem(it) }.toSet()
         val out = ArrayList<Pair<String, String>>()
         for (i in r.allIngredients) {
-            val alt = alternatives(i, owned).firstOrNull() ?: continue
+            val alt = alternatives(i, owned, scale).firstOrNull() ?: continue
             val key = parse(i, 1.0).name.split(NOT_WORD).firstOrNull { it.length > 1 } ?: continue
             if (stem(key) in words) out += i.name.substringBefore(',').substringBefore('(').trim() to alt.text
         }

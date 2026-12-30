@@ -6,6 +6,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.toque.core.cook.StepDoses
+import app.toque.core.cook.BowlLoad
 import app.toque.core.i18n.I18n
 import app.toque.core.i18n.tr
 import app.toque.core.machine.Accessory
@@ -35,14 +36,17 @@ import app.toque.ui.Ui
  * eux partent ensemble, en un seul programme : la machine passe de l'un à l'autre sans arrêter
  * la lame (sauf changement de sens). La progression est mémorisée (reprise après coupure).
  */
-class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int, private var resumeMs: Long = 0) : Screen(a) {
+class CookScreen(a: MainActivity, base: Recipe, startStep: Int, private var resumeMs: Long = 0, private val scale: Double = 1.0) : Screen(a) {
+    /** Recette aux portions demandées ; [baseCanonical] garde ses quantités d'origine, pour les doses ([StepDoses] les ajuste). */
+    private val recipe: Recipe = BowlLoad.scaled(base, scale)
     val recipeId: String get() = recipe.id
     /** Un réglage lancé d'ici tourne encore (ou est en pause). */
     val working: Boolean get() = launchedStep >= 0 && a.snapshot.jobActive
     private val resumeStep = startStep
     private lateinit var needs: LinearLayout
     override val title: String get() = shown.title
-    private val canonical = a.app.recipes.getCanonical(recipe.id) ?: recipe
+    private val baseCanonical = a.app.recipes.getCanonical(base.id) ?: base
+    private val canonical = BowlLoad.scaled(baseCanonical, scale)
     private val plan = a.app.recipes.plan(recipe)
     private var shown: Recipe = recipe
     private val canToggle = I18n.code != "fr" && RecipeTranslator.looksFrench(canonical)
@@ -166,11 +170,16 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int, pr
         index = i
         resumeMs = 0
         remember()
+        a.app.liveRecipe = shown to index
         render()
     }
 
+    override fun onHide() {
+        a.app.liveRecipe = null
+    }
+
     private fun remember(step: Int = index, remainingMs: Long = 0) =
-        a.app.sessions.put(app.toque.Sessions.Session(recipe.id, recipe.title, false, step, recipe.steps.size, remainingMs, System.currentTimeMillis()))
+        a.app.sessions.put(app.toque.Sessions.Session(recipe.id, recipe.title, false, step, recipe.steps.size, remainingMs, System.currentTimeMillis(), scale))
 
     /** Temps restant de l'étape en cours si le robot tourne pour elle, sinon 0. */
     private fun remaining(): Long {
@@ -195,6 +204,7 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int, pr
 
     /** De retour alors que le robot a fini pendant l'absence : on passe à la suite. */
     override fun onShow() {
+        a.app.liveRecipe = shown to index
         if (launchedStep < 0) return
         val s = a.snapshot
         if (s.jobActive && s.state != JobState.FINISHED) return
@@ -223,8 +233,8 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int, pr
         }
         showingOriginal = false
         val phrases = a.app.recipes.phrasesFor(I18n.code)
-        val cached = a.app.recipes.cachedTranslation(recipe.id, I18n.code, RecipeTranslator.hash(canonical))
-        shown = RecipeTranslator.translate(canonical, I18n.code, phrases, cached)
+        val cached = a.app.recipes.cachedTranslation(recipe.id, I18n.code, RecipeTranslator.hash(baseCanonical))
+        shown = BowlLoad.scaled(RecipeTranslator.translate(baseCanonical, I18n.code, phrases, cached), scale)
         updateTranslateButton()
         a.refreshTitle()
         render()
@@ -233,8 +243,8 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int, pr
             OnlineTranslator.upgradeAsync(a.app.recipes, a.app.log, recipe.id) {
                 view.post {
                     if (view.parent == null || showingOriginal) return@post
-                    val c2 = a.app.recipes.cachedTranslation(recipe.id, I18n.code, RecipeTranslator.hash(canonical))
-                    shown = RecipeTranslator.translate(canonical, I18n.code, a.app.recipes.phrasesFor(I18n.code), c2)
+                    val c2 = a.app.recipes.cachedTranslation(recipe.id, I18n.code, RecipeTranslator.hash(baseCanonical))
+                    shown = BowlLoad.scaled(RecipeTranslator.translate(baseCanonical, I18n.code, a.app.recipes.phrasesFor(I18n.code), c2), scale)
                     updateTranslateButton()
                     a.refreshTitle()
                     render()
@@ -276,7 +286,7 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int, pr
     private fun drawNeeds(stepText: String) {
         needs.removeAllViews()
         val pots = app.toque.recipes.Pots.get(c)
-        val baseDoses = StepDoses.of(canonical, index)
+        val baseDoses = StepDoses.of(baseCanonical, index, scale)
         val doses = if (showingOriginal || shown === canonical) baseDoses else RecipeTranslator.translateDoses(canonical, shown, baseDoses)
         val dispAll = shown.allIngredients
         val canonAll = canonical.allIngredients
@@ -287,12 +297,12 @@ class CookScreen(a: MainActivity, private val recipe: Recipe, startStep: Int, pr
             row.addView(Ui.text(c, d.qty, 27f, Ui.ACCENT, Ui.DISPLAY), Ui.lp(Ui.WRAP, Ui.WRAP, r = 12))
             row.addView(Ui.text(c, d.name + if (d.total) " " + tr("(en tout)") else "", 20f, Ui.TEXT).apply { setLineSpacing(0f, 1.05f) }, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
             needs.addView(row, Ui.lp(Ui.MATCH, Ui.WRAP, b = 8))
-            pots.alternatives(matchIng, owned).firstOrNull()?.let { needs.addView(Ui.text(c, tr("ou %s", it.text), 17f, Ui.TEXT2), Ui.lp(Ui.MATCH, Ui.WRAP, b = 10)) }
+            pots.alternatives(matchIng, owned, scale).firstOrNull()?.let { needs.addView(Ui.text(c, tr("ou %s", it.text), 17f, Ui.TEXT2), Ui.lp(Ui.MATCH, Ui.WRAP, b = 10)) }
         }
         // l'étape dit déjà la quantité : il ne reste que le petit pot à proposer
         val shown = doses.map { it.name }.toSet()
         val canonStepText = canonical.steps.getOrNull(index)?.text ?: stepText
-        for ((n, t) in pots.forStep(canonical, canonStepText, owned)) if (n !in shown) needs.addView(Ui.text(c, tr("%s : ou %s", n, t), 17f, Ui.TEXT2), Ui.lp(Ui.MATCH, Ui.WRAP, b = 8))
+        for ((n, t) in pots.forStep(canonical, canonStepText, owned, scale)) if (n !in shown) needs.addView(Ui.text(c, tr("%s : ou %s", n, t), 17f, Ui.TEXT2), Ui.lp(Ui.MATCH, Ui.WRAP, b = 8))
         needs.visibility = if (needs.childCount == 0) View.GONE else View.VISIBLE
     }
 

@@ -3,7 +3,9 @@ package app.toque.ui.screens
 import app.toque.web.WebControl
 import app.toque.ui.Scenes
 import app.toque.ui.Parts
+import app.toque.core.cook.BowlLoad
 import app.toque.core.cook.StepAnalysis
+import app.toque.core.recipes.Portions
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -33,6 +35,10 @@ class RecipeScreen(a: MainActivity, private val recipe: Recipe, plan: app.toque.
     private var showingOriginal = canonical != null && !a.app.recipes.translateEnabled()
     private var currentTab = 0
     private var translateLabel: TextView? = null
+    /** Portions choisies ici, pour « Lancer » et « Pas à pas » ; la fiche elle-même n'est pas modifiée. */
+    private var people = recipe.servings
+    private val scale: Double get() = if (recipe.servings > 0) people.toDouble() / recipe.servings else 1.0
+    private var peopleText: TextView? = null
     private lateinit var favIcon: Icon
     private lateinit var favLabel: TextView
 
@@ -56,15 +62,18 @@ class RecipeScreen(a: MainActivity, private val recipe: Recipe, plan: app.toque.
         left.addView(header, LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
 
         val meta = Ui.horizontal(c)
-        fun fact(v: String, label: String) {
+        fun fact(v: String, label: String, tap: (() -> Unit)? = null): TextView {
+            val value = Ui.text(c, v, 19f, if (tap != null) Ui.ACCENT else Ui.TEXT, Ui.DISPLAY)
             val box = Ui.vertical(c, Gravity.CENTER)
             box.background = Ui.round(Ui.SURFACE, 16f)
-            box.addView(Ui.text(c, v, 19f, Ui.TEXT, Ui.DISPLAY), Ui.lp(Ui.WRAP, Ui.WRAP))
+            box.addView(value, Ui.lp(Ui.WRAP, Ui.WRAP))
             box.addView(Ui.text(c, label, 14f, Ui.TEXT2), Ui.lp(Ui.WRAP, Ui.WRAP, t = 2))
             meta.addView(box, LinearLayout.LayoutParams(0, Ui.u(58), 1f).apply { if (meta.childCount > 0) leftMargin = Ui.u(8) })
+            if (tap != null) { box.background = Ui.pressable(Ui.round(Ui.ACCENT_BG, 16f), 16f); box.isClickable = true; box.setOnClickListener { tap() } }
+            return value
         }
         if (recipe.totalMinutes > 0) fact(Parts.minutes(recipe.totalMinutes), tr("au total"))
-        if (recipe.servings > 0) fact("${recipe.servings}", tr("personnes"))
+        if (recipe.servings > 0) peopleText = fact("$people", tr("personnes")) { choosePeople() }
         fact(when (recipe.difficulty) { 1 -> tr("Facile"); 2 -> tr("Moyen"); else -> tr("Difficile") }, tr("difficulté"))
         fact("${plan.stops}", if (plan.stops == 1) tr("arrêt") else tr("arrêts"))
         left.addView(meta, Ui.lp(Ui.MATCH, Ui.WRAP, t = 12))
@@ -125,7 +134,7 @@ class RecipeScreen(a: MainActivity, private val recipe: Recipe, plan: app.toque.
         val started = a.app.sessions.of(recipe.id)
         go.addView(Ui.button(c, if (started != null && !started.auto) tr("Reprendre (étape %d)", started.step + 1) else tr("Pas à pas"), Ui.Style.SECONDARY, Icon.Kind.LIST, height = 64, textSize = if (started != null && !started.auto) 17f else 20f) {
             val s = a.app.sessions.of(recipe.id)
-            if (s != null && !s.auto) RecipeSheets.sessions(a, recipe.id) else a.push(CookScreen(a, recipe, 0))
+            if (s != null && !s.auto) RecipeSheets.sessions(a, recipe.id) else a.push(CookScreen(a, recipe, 0, scale = scale))
         }, LinearLayout.LayoutParams(0, Ui.WRAP, 0.8f).apply { rightMargin = Ui.u(10) })
         go.addView(Ui.button(c, if (started?.auto == true) tr("Reprendre (étape %d)", started.step + 1) else tr("Lancer"), Ui.Style.PRIMARY, Icon.Kind.PLAY, height = 64, textSize = if (started?.auto == true) 18f else 20f) {
             val s = a.app.sessions.of(recipe.id)
@@ -199,6 +208,47 @@ class RecipeScreen(a: MainActivity, private val recipe: Recipe, plan: app.toque.
         panel.addView(when (which) { 0 -> ingredientsTab(); 1 -> imagesTab(); else -> reviewsTab(api!!) }, Ui.flp())
     }
 
+    /** Langue des quantités affichées (« 0,5 », accord des noms). */
+    private val lang: String get() = BowlLoad.languageOf(shown)
+
+    /** Nombre de personnes : de la moitié au double, refusé d'emblée si le bol déborderait. */
+    private fun choosePeople() {
+        val range = Portions.range(recipe.servings)
+        var n = people
+        val card = Ui.card(c, 26f, Ui.SURFACE2)
+        card.setPadding(Ui.u(30), Ui.u(26), Ui.u(30), Ui.u(22))
+        card.addView(Parts.title(c, tr("Pour combien de personnes ?"), 28f))
+        val value = Ui.text(c, "", 44f, Ui.TEXT, Ui.DISPLAY).apply { gravity = Gravity.CENTER }
+        val note = Ui.text(c, "", 16f, Ui.TEXT2).apply { setLineSpacing(0f, 1.2f) }
+        lateinit var ok: View
+        fun draw() {
+            value.text = "$n"
+            val refusal = BowlLoad.check(canonical ?: recipe, n.toDouble() / recipe.servings)
+            note.text = refusal ?: tr("Les quantités suivent. Temps, vitesses et températures restent ceux de la recette : surveille la cuisson.")
+            note.setTextColor(if (refusal != null) Ui.WARN else Ui.TEXT2)
+            Ui.setButtonEnabled(ok, refusal == null)
+        }
+        val row = Ui.horizontal(c)
+        row.addView(Ui.button(c, "−", Ui.Style.SECONDARY, height = 68, textSize = 30f) { if (n - 1 in range) { n--; draw() } }, LinearLayout.LayoutParams(Ui.u(96), Ui.WRAP))
+        row.addView(value, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+        row.addView(Ui.button(c, "+", Ui.Style.SECONDARY, height = 68, textSize = 30f) { if (n + 1 in range) { n++; draw() } }, LinearLayout.LayoutParams(Ui.u(96), Ui.WRAP))
+        card.addView(row, Ui.lp(t = 18))
+        card.addView(note, Ui.lp(t = 14))
+        val buttons = Ui.horizontal(c)
+        buttons.addView(Ui.button(c, tr("Annuler"), Ui.Style.GHOST, height = 62) { a.closeOverlay() }, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).apply { rightMargin = Ui.u(12) })
+        ok = Ui.button(c, tr("D'accord"), Ui.Style.PRIMARY, Icon.Kind.CHECK, height = 62) {
+            a.closeOverlay()
+            people = n
+            peopleText?.text = "$n"
+            checked.clear()
+            showTab(currentTab)
+        }
+        buttons.addView(ok, LinearLayout.LayoutParams(0, Ui.WRAP, 1.3f))
+        card.addView(buttons, Ui.lp(Ui.MATCH, Ui.WRAP, t = 22))
+        draw()
+        a.showOverlay(card, 560)
+    }
+
     /** Deux colonnes à cocher, comme sur la maquette. */
     private fun ingredientsTab(): View {
         val col = Ui.vertical(c)
@@ -221,12 +271,12 @@ class RecipeScreen(a: MainActivity, private val recipe: Recipe, plan: app.toque.
     private val owned by lazy { app.toque.web.WebControl.store?.fridge() ?: emptyList() }
 
     private fun ingredient(ing: app.toque.core.recipes.Ingredient, canonIng: app.toque.core.recipes.Ingredient? = null): View {
-        val text = ing.display
+        val text = Portions.scaled(ing, scale, lang).display
         val name = ing.name
         val matchIng = canonIng ?: ing
         val pots = app.toque.recipes.Pots.get(c)
-        val mine = pots.alternatives(matchIng, owned).firstOrNull()
-        val alts = pots.alternatives(matchIng).map { it.text.removePrefix("≈ ") + if (it.pot.tip.isEmpty()) "" else " (" + tr(it.pot.tip) + ")" } +
+        val mine = pots.alternatives(matchIng, owned, scale).firstOrNull()
+        val alts = pots.alternatives(matchIng, scale = scale).map { it.text.removePrefix("≈ ") + if (it.pot.tip.isEmpty()) "" else " (" + tr(it.pot.tip) + ")" } +
             Scenes.substitutes(c, matchIng.name).map { tr(it) }
         val row = Ui.horizontal(c, Gravity.CENTER_VERTICAL)
         row.setPadding(0, Ui.u(9), 0, Ui.u(9))
@@ -283,11 +333,11 @@ class RecipeScreen(a: MainActivity, private val recipe: Recipe, plan: app.toque.
             txt.addView(Ui.text(c, sc.verb, 16f, Ui.ACCENT, Ui.MEDIUM))
             txt.addView(Parts.title(c, sc.key, 30f), Ui.lp(t = 2))
             if (sc.note.isNotEmpty()) txt.addView(Ui.text(c, sc.note, 15f, Ui.TEXT2), Ui.lp(t = 2))
-            val baseDoses = if (canonical != null) app.toque.core.cook.StepDoses.of(canonical, i) else app.toque.core.cook.StepDoses.of(shown, i)
+            val baseDoses = if (canonical != null) app.toque.core.cook.StepDoses.of(canonical, i, scale) else app.toque.core.cook.StepDoses.of(shown, i, scale)
             val doses = if (canonical != null && !showingOriginal) RecipeTranslator.translateDoses(canonical, shown, baseDoses) else baseDoses
             val need = doses.joinToString("  ·  ") { it.text }
             if (need.isNotEmpty()) txt.addView(Ui.text(c, need, 18f, Ui.ACCENT, Ui.MEDIUM).apply { setLineSpacing(0f, 1.12f) }, Ui.lp(t = 8))
-            if (st.text.isNotBlank()) txt.addView(Ui.text(c, st.text, 18f, Ui.TEXT).apply { setLineSpacing(0f, 1.12f) }, Ui.lp(t = 8))
+            if (st.text.isNotBlank()) txt.addView(Ui.text(c, BowlLoad.scaleText(st.text, scale, lang, shown.allIngredients), 18f, Ui.TEXT).apply { setLineSpacing(0f, 1.12f) }, Ui.lp(t = 8))
             card.addView(txt, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
             col.addView(card, Ui.lp(Ui.MATCH, Ui.WRAP, b = 10))
         }
@@ -312,7 +362,7 @@ class RecipeScreen(a: MainActivity, private val recipe: Recipe, plan: app.toque.
         // qu'après « J'ai vérifié les réglages » ; une fois confirmés, ils ne sont plus redemandés (ReviewBook)
         var reviewed: List<String>? = null
         fun go(ok: Boolean) {
-            val err = WebControl.cook(recipe.id, ok, reviewed = reviewed)
+            val err = WebControl.cook(recipe.id, ok, scale = scale, reviewed = reviewed)
             // la recette a changé entre-temps (synchro) : la nouvelle liste est montrée, puis on relance
             val fresh = if (err == app.toque.core.cook.CookEngine.REVIEW_REFUSAL) a.app.recipes.get(recipe.id)?.let { a.app.reviews.pending(it) }.orEmpty() else emptyList()
             if (fresh.isNotEmpty()) { RecipeSheets.reviewSettings(a, fresh) { p -> reviewed = p; view.post { go(ok) } }; return }
