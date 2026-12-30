@@ -631,6 +631,7 @@ class MainActivity : Activity() {
         main.removeCallbacks(knobHold)
         main.removeCallbacks(aliveMark)
         main.removeCallbacks(healthyMark)
+        current?.onAppPause()
         super.onPause()
     }
 
@@ -967,6 +968,35 @@ class MainActivity : Activity() {
         }
     }
 
+    private var onMicrophone: ((Boolean) -> Unit)? = null
+
+    /** Accès au micro, demandé seulement au premier usage de la voix. */
+    fun withMicrophone(then: (Boolean) -> Unit) {
+        val perm = android.Manifest.permission.RECORD_AUDIO
+        if (checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED) { then(true); return }
+        onMicrophone = then
+        try {
+            requestPermissions(arrayOf(perm), MICROPHONE_REQUEST)
+        } catch (_: Exception) {
+            onMicrophone = null
+            then(false)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != MICROPHONE_REQUEST) return
+        val callback = onMicrophone
+        onMicrophone = null
+        callback?.invoke(grantResults.isNotEmpty() && grantResults.all { it == android.content.pm.PackageManager.PERMISSION_GRANTED })
+        immersive()
+    }
+
+    fun showKeyboard(field: View) {
+        field.requestFocus()
+        field.post { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(field, InputMethodManager.SHOW_IMPLICIT) }
+    }
+
     fun hideKeyboard() {
         val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
         currentFocus?.let { imm.hideSoftInputFromWindow(it.windowToken, 0) }
@@ -1066,6 +1096,8 @@ class MainActivity : Activity() {
         /** MotionEvent.AXIS_SCROLL (API 26), valeur fixe pour Android 6. */
         private const val AXIS_SCROLL = 26
         /** Heure affichée ; le fuseau peut changer en cours de route (réglage automatique). */
+        private const val MICROPHONE_REQUEST = 41
+
         fun now(): String = SimpleDateFormat("HH:mm", I18n.locale).apply { timeZone = java.util.TimeZone.getDefault() }.format(Date())
     }
 }

@@ -85,6 +85,7 @@ class RecipesScreen(a: MainActivity, private val focusSearch: Boolean = false, s
                 override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c1: Int) {}
                 override fun afterTextChanged(s: Editable?) {
                     query = s?.toString() ?: ""
+                    if (query != spoken) understood = null
                     view.removeCallbacks(runSearch)
                     view.postDelayed(runSearch, 120)
                 }
@@ -96,6 +97,11 @@ class RecipesScreen(a: MainActivity, private val focusSearch: Boolean = false, s
         clear.setPadding(Ui.u(10), Ui.u(10), Ui.u(10), Ui.u(10))
         clear.setOnClickListener { input.setText("") }
         field.addView(clear, LinearLayout.LayoutParams(Ui.u(48), Ui.u(48)))
+        mic = Icon(c, Icon.Kind.MIC, Ui.ACCENT)
+        mic.setPadding(Ui.u(10), Ui.u(10), Ui.u(10), Ui.u(10))
+        mic.contentDescription = tr("Recherche vocale")
+        mic.setOnClickListener { voice() }
+        field.addView(mic, LinearLayout.LayoutParams(Ui.u(48), Ui.u(48)))
         bar.addView(field, LinearLayout.LayoutParams(0, Ui.u(56), 1f))
         filterBtn = Ui.button(c, tr("Filtres"), Ui.Style.SECONDARY, Icon.Kind.SETTINGS, height = 56, textSize = 18f) { openFilters() }
         bar.addView(filterBtn, Ui.lp(Ui.WRAP, Ui.WRAP, l = 12))
@@ -138,6 +144,8 @@ class RecipesScreen(a: MainActivity, private val focusSearch: Boolean = false, s
         empty.addView(Icon(c, Icon.Kind.BOOK, Ui.TEXT3), LinearLayout.LayoutParams(Ui.u(64), Ui.u(64)))
         emptyText = Ui.text(c, "", 21f, Ui.TEXT2).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.2f) }
         empty.addView(emptyText, Ui.lp(Ui.u(640), Ui.WRAP, t = 16))
+        create = Ui.button(c, tr("Créer une recette IA"), Ui.Style.SECONDARY, Icon.Kind.PLUS, height = 56, textSize = 18f) { a.push(AiRequestScreen(a, query)) }
+        empty.addView(create, Ui.lp(Ui.WRAP, Ui.WRAP, t = 18))
         body.addView(empty, Ui.flp())
         val line = Ui.horizontal(c, Gravity.TOP)
         cuisines = Ui.vertical(c)
@@ -154,6 +162,25 @@ class RecipesScreen(a: MainActivity, private val focusSearch: Boolean = false, s
         line.addView(list, LinearLayout.LayoutParams(0, Ui.MATCH, 1f))
         root.addView(line, LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
         return root
+    }
+
+    private lateinit var mic: Icon
+    private lateinit var create: View
+    /** Demande dictée ou écrite comprise par l'IA, tant que le texte du champ est celui de cette demande. */
+    private var understood: app.toque.core.ai.AiSearch? = null
+    private var spoken = ""
+
+    private fun voice() {
+        a.hideKeyboard()
+        a.push(VoiceSearchScreen(a) { text ->
+            a.replace(AiRequestScreen(a, text, onSearch = { asked, spec ->
+                spoken = asked
+                understood = spec
+                input.setText(asked)
+                builtFor = null
+                refreshIfNeeded()
+            }, automaticSearch = app.toque.ai.AiSettings(c).automatic))
+        })
     }
 
     private var byCuisine: List<Pair<String, Int>> = emptyList()
@@ -243,11 +270,12 @@ class RecipesScreen(a: MainActivity, private val focusSearch: Boolean = false, s
         val base = filter
         val index = repo.index
         val how = sort
+        val ai = understood
         sortText.text = tr("Tri : %s", tr(SORTS[how]))
         searchExec.execute {
             val rule = Filters.accept(repo, set)
             val f = base.copy(accept = { e -> repo.allowed(e) && (rule == null || rule(e)) })
-            val found = if (q.contains(',')) index.withIngredients(q.split(','), f) else index.search(q, f, 3000)
+            val found = if (ai != null) ai.select(index, f) else if (q.contains(',')) index.withIngredients(q.split(','), f) else index.search(q, f, 3000)
             val hits = when (how) {
                 1 -> found.sortedBy { if (it.entry.totalMinutes > 0) it.entry.totalMinutes else 999 }
                 2 -> found.sortedWith(compareBy({ it.entry.stops }, { if (it.entry.totalMinutes > 0) it.entry.totalMinutes else 999 }))
@@ -269,6 +297,7 @@ class RecipesScreen(a: MainActivity, private val focusSearch: Boolean = false, s
         val none = repo.loaded && repo.count == 0
         count.text = if (results.isEmpty()) "" else if (results.size == 1) tr("1 recette") else tr("%d recettes", results.size)
         empty.visibility = if (results.isEmpty() && repo.loaded) View.VISIBLE else View.GONE
+        create.visibility = if (query.isNotBlank() && app.toque.ai.AiSettings(c).let { it.offerRecipes && it.textReady }) View.VISIBLE else View.GONE
         emptyText.text = when {
             none && a.prefs.mode == Prefs.Mode.HARDWARE ->
                 tr("Les recettes Lidl apparaîtront après la première synchronisation.\nRéglages › Recettes Lidl › Synchroniser.")
@@ -290,6 +319,7 @@ class RecipesScreen(a: MainActivity, private val focusSearch: Boolean = false, s
     }
 
     override fun onShow() {
+        mic.visibility = if (app.toque.ai.AiSettings(c).speechReady) View.VISIBLE else View.GONE
         refreshIfNeeded()
         unsub = a.app.recipes.onChange { builtFor = null; refreshIfNeeded() }
         if (focusSearch) view.postDelayed({

@@ -15,6 +15,7 @@ import app.toque.core.recipes.Recipe
 import app.toque.core.recipes.ReviewMarks
 import app.toque.core.recipes.StepMachine
 import app.toque.core.recipes.StepProgram
+import app.toque.core.recipes.Weigh
 import app.toque.ui.Icon
 import app.toque.ui.KnobNav
 import app.toque.ui.MainActivity
@@ -24,21 +25,24 @@ import app.toque.ui.Ui
 import app.toque.web.WebControl
 
 /** Créer ou modifier sa recette : mêmes règles que sur le téléphone (réglages vérifiés par les limites de sécurité). */
-class CreateScreen(a: MainActivity, private val edit: Recipe? = null) : Screen(a) {
-    override val title get() = if (edit == null) tr("Créer une recette") else tr("Modifier")
+/** [isNew] : [edit] est un brouillon (proposition de l'IA), enregistré comme une nouvelle recette. */
+class CreateScreen(a: MainActivity, private val edit: Recipe? = null, private val isNew: Boolean = edit == null) : Screen(a) {
+    override val title get() = if (isNew) tr("Créer une recette") else tr("Modifier")
     override val tab = "recettes"
 
     /**
      * Une étape du brouillon. [needsReview] : réglage importé pas encore vérifié (gardé à l'enregistrement) ;
      * [reviewed] : l'utilisateur l'a validé ou modifié ici (la marque de la version précédente tombe).
      */
-    private class Draft(var text: String, var machine: StepMachine?, var needsReview: Boolean = false, var reviewed: Boolean = false)
+    private class Draft(var text: String, var machine: StepMachine?, var needsReview: Boolean = false, var reviewed: Boolean = false,
+        /** Pesée de l'étape, gardée telle quelle à l'enregistrement. */
+        val weigh: Weigh? = null)
 
     private var name = edit?.title ?: ""
     private var servings = edit?.servings?.takeIf { it > 0 } ?: 4
     private var minutes = edit?.totalMinutes?.takeIf { it > 0 } ?: 30
     private var ingredients = edit?.allIngredients?.joinToString("\n") { i -> listOf(i.qty, i.unit, i.name).filter { it.isNotBlank() }.joinToString(" ") } ?: ""
-    private val steps = ArrayList<Draft>().apply { edit?.steps?.forEach { add(Draft(it.text, it.machine, it.needsReview)) } }
+    private val steps = ArrayList<Draft>().apply { edit?.steps?.forEach { add(Draft(it.text, it.machine, it.needsReview, weigh = it.weigh)) } }
     private lateinit var stepBox: LinearLayout
     private lateinit var titleField: EditText
     private lateinit var ingField: EditText
@@ -51,6 +55,8 @@ class CreateScreen(a: MainActivity, private val edit: Recipe? = null) : Screen(a
         val left = Ui.vertical(c)
         // même import que sur le téléphone : une recette publique de cookomix.com, par son lien
         if (edit == null) left.addView(Ui.button(c, tr("Importer depuis Cookomix"), Ui.Style.SECONDARY, Icon.Kind.DOWNLOAD, height = 54, textSize = 18f) { cookomixSheet() },
+            Ui.lp(Ui.MATCH, Ui.WRAP, b = 6))
+        if (edit == null && app.toque.ai.AiSettings(c).cloud) left.addView(Ui.button(c, tr("Créer une recette IA"), Ui.Style.SECONDARY, Icon.Kind.PLUS, height = 54, textSize = 18f) { a.replace(AiRequestScreen(a, "")) },
             Ui.lp(Ui.MATCH, Ui.WRAP, b = 6))
         label(left, tr("Titre"))
         titleField = field(name, tr("Nom de la recette"), 1) { name = it }
@@ -263,11 +269,13 @@ class CreateScreen(a: MainActivity, private val edit: Recipe? = null) : Screen(a
             if (g == null) mapOf("qty" to "", "unit" to "", "name" to l) else mapOf("qty" to g[1].replace(',', '.'), "unit" to g[2], "name" to g[3].trim())
         }
         val (id, err) = WebControl.saveRecipe(linkedMapOf(
-            "id" to (edit?.id ?: ""), "title" to name.trim(), "servings" to servings, "totalMinutes" to minutes, "ingredients" to items,
+            "id" to (if (isNew) "" else edit?.id ?: ""), "title" to name.trim(), "servings" to servings, "totalMinutes" to minutes, "ingredients" to items,
+            "tags" to (edit?.tags ?: emptyList<String>()), "notes" to (edit?.notes ?: ""),
             "steps" to steps.map { s ->
                 linkedMapOf("text" to s.text, "machine" to s.machine?.let { m ->
                     linkedMapOf("program" to m.program.key, "seconds" to m.seconds, "speed" to m.speed, "tempC" to m.tempC, "reverse" to m.reverse, "accessory" to m.accessory.name.lowercase(), "pulses" to m.pulses)
-                }, "needsReview" to s.needsReview, "reviewed" to s.reviewed)
+                }, "weigh" to s.weigh?.takeIf { s.machine == null }?.let { linkedMapOf("label" to it.label, "grams" to it.grams) },
+                    "needsReview" to s.needsReview, "reviewed" to s.reviewed)
             },
         ))
         if (id == null) { a.toast(err ?: tr("Refusé"), Ui.WARN); return }

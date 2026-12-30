@@ -36,6 +36,8 @@ abstract class Screen(val a: MainActivity) {
     protected abstract fun build(): View
     open fun onShow() {}
     open fun onHide() {}
+    /** Appli en arrière-plan, écran toujours en place (micro coupé, champ secret vidé). */
+    open fun onAppPause() {}
     open fun onSnapshot(s: Snapshot) {}
     open fun onEvent(e: MachineEvent) {}
     open fun onKnob(delta: Int): Boolean = false

@@ -88,6 +88,9 @@ class RecipeScreen(a: MainActivity, private val recipe: Recipe, plan: app.toque.
         left.addView(more, Ui.lp(Ui.MATCH, Ui.WRAP, t = 10))
         if (recipe.id.startsWith("user-")) left.addView(Ui.button(c, tr("Modifier ma recette"), Ui.Style.GHOST, Icon.Kind.SETTINGS, height = 50, textSize = 17f) { a.push(CreateScreen(a, canonical ?: shown)) }, Ui.lp(Ui.MATCH, Ui.WRAP, t = 8))
         else left.addView(Ui.button(c, tr("Il me manque un ingrédient"), Ui.Style.GHOST, Icon.Kind.SWAP, height = 50, textSize = 17f) { RecipeSheets.missing(a, shown, canonical) }, Ui.lp(Ui.MATCH, Ui.WRAP, t = 8))
+        if (app.toque.ai.AiSettings(c).textReady) left.addView(Ui.button(c, tr("Modifier avec l’IA"), Ui.Style.GHOST, Icon.Kind.PLUS, height = 46, textSize = 16f) {
+            a.push(AiRequestScreen(a, "", original = shown, target = (canonical ?: recipe).takeIf { app.toque.core.ai.AiRecipes.replaceable(it) }))
+        }, Ui.lp(Ui.MATCH, Ui.WRAP, t = 4))
         if (I18n.code != "fr" && canonical != null && RecipeTranslator.looksFrench(canonical)) {
             val trBtn = Ui.button(c, "", Ui.Style.GHOST, Icon.Kind.GLOBE, height = 46, textSize = 16f) { toggleRecipeTranslation() }
             translateLabel = trBtn.getChildAt(1) as? TextView

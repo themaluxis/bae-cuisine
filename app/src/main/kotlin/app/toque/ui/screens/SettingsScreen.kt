@@ -41,7 +41,8 @@ import app.toque.core.update.Release
 import app.toque.machine.MachineClient
 import app.toque.update.Updater
 
-class SettingsScreen(a: MainActivity) : Screen(a) {
+/** [page] : rubrique ouverte d'emblée (la première sinon). */
+class SettingsScreen(a: MainActivity, private val page: String? = null) : Screen(a) {
     override val tab = "reglages"
     override val title = tr("Réglages")
     private lateinit var modeRow: LinearLayout
@@ -241,6 +242,7 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
         cookomixSection()
         mealieSection()
         communitySection()
+        aiSection()
 
         // ---- Mises à jour (versions publiées sur github.com/rhaiza93/bae-cuisine)
         val updates = section(right, tr("Mises à jour"), Icon.Kind.SYNC)
@@ -272,7 +274,7 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
         foodSection()
         alertSection()
         order()
-        open(0)
+        open(cats.indexOfFirst { it.title == page }.coerceAtLeast(0))
         return root
     }
 
@@ -304,6 +306,7 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
         cats += Cat(tr("Sons et lumière"), Icon.Kind.VOLUME, p(tr("Sons et lumière")))
         cats += Cat(tr("Sécurité"), Icon.Kind.SHIELD, p(tr("Sécurité")))
         cats += Cat(tr("Recettes"), Icon.Kind.DOWNLOAD, p(tr("Recettes Lidl"), tr("Recettes Cookomix"), tr("Mealie"), tr("Communauté Toque")))
+        cats += Cat(tr("Assistant IA"), Icon.Kind.MIC, p(tr("Assistant IA")))
         cats += Cat(tr("Mises à jour"), Icon.Kind.SYNC, p(tr("Mises à jour")))
         cats += Cat(tr("Mon activité"), Icon.Kind.CALENDAR, emptyList()) { ActivityScreen(a) }
         // Accès à Android en deux gestes : Réglages, puis cette ligne. Elle passe par
@@ -1042,6 +1045,50 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
         refresh()
     }
 
+    // ---- Assistant IA : voix et recettes, avec la clé de la personne (coupé au départ)
+    private lateinit var aiBody: LinearLayout
+
+    private fun aiSection() {
+        aiBody = section(menu, tr("Assistant IA"), Icon.Kind.MIC)
+        fillAi()
+    }
+
+    /** Redessinée à chaque retour sur l'écran et après un choix : une clé a pu être ajoutée ou retirée. */
+    private fun fillAi() {
+        val s = app.toque.ai.AiSettings(c)
+        val providers = app.toque.core.ai.AiProviders
+        val b = aiBody
+        b.removeAllViews()
+        fun again() = b.post { fillAi() }
+        fun choice(label: String, options: List<Pair<String, String>>, selected: String, onPick: (String) -> Unit) {
+            val row = Ui.horizontal(c)
+            row.addView(Ui.text(c, label, 18f, Ui.TEXT), LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+            row.addView(dropdown(options, selected) { onPick(it); again() }, LinearLayout.LayoutParams(Ui.u(330), Ui.u(54)))
+            b.addView(row, Ui.lp(t = 12))
+        }
+        b.addView(Ui.text(c, tr("Chercher en parlant, faire écrire ou modifier une recette. Il faut votre propre clé API (payante chez le fournisseur). Partent chez lui, seulement quand vous le demandez : votre voix, votre demande et la recette à modifier. Les réglages proposés sont limités par les sécurités du robot et à vérifier avant de lancer."),
+            16f, Ui.TEXT2).apply { setLineSpacing(0f, 1.15f) })
+        b.addView(toggle(tr("Activer le traitement cloud"), s.cloud) { s.cloud = it; again() }, Ui.lp(t = 18))
+        for (pr in providers.all) {
+            val has = s.hasKey(pr)
+            val row = Ui.horizontal(c)
+            row.addView(Ui.text(c, pr.label + " · " + if (has) tr("Clé API enregistrée.") else tr("Aucune clé API enregistrée."), 18f, if (has) Ui.OK else Ui.TEXT2), LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+            row.addView(Ui.button(c, if (has) tr("Gérer") else tr("Saisir la clé API"), if (has) Ui.Style.SECONDARY else Ui.Style.PRIMARY, height = 50, textSize = 17f) { a.push(AiKeyScreen(a, pr)) })
+            b.addView(row, Ui.lp(t = 12))
+        }
+        if (!s.cloud) return
+        choice(tr("Fournisseur pour la voix"), providers.forSpeech.map { it.id to it.label }, s.speechProvider.id) { s.speechProvider = providers.of(it) }
+        choice(tr("Modèle de transcription"), s.speechProvider.transcription.map { it to it }, s.transcriptionModel) { s.transcriptionModel = it }
+        choice(tr("Fournisseur pour le texte"), providers.forText.map { it.id to it.label }, s.textProvider.id) { s.textProvider = providers.of(it) }
+        choice(tr("Modèle pour les recettes"), s.textProvider.text.map { it to it }, s.textModel) { s.textModel = it }
+        note(b, tr("La recherche utilise toujours le petit modèle du fournisseur (%s).", s.searchModel))
+        choice(tr("Langue parlée"), app.toque.ai.AiSettings.languages.map { it to if (it == "auto") tr("automatique") else java.util.Locale(it).getDisplayLanguage(I18n.locale) }, s.language) { s.language = it }
+        choice(tr("Sensibilité du microphone"), listOf(4, 8, 16, 32).map { it.toString() to "×$it" }, s.sensitivity.toString()) { s.sensitivity = it.toInt() }
+        b.addView(toggle(tr("Envoyer dès la fin de la phrase"), s.automatic) { s.automatic = it }, Ui.lp(t = 16))
+        b.addView(toggle(tr("Proposer d'écrire la recette quand rien n'est trouvé"), s.offerRecipes) { s.offerRecipes = it }, Ui.lp(t = 16))
+        b.addView(link(tr("Régime et intolérances")) { a.push(AiDietScreen(a)) }, Ui.lp(t = 8))
+    }
+
     private fun refreshTime(message: String? = null) {
         val zone = TimeSync.current()
         val mode = if (a.prefs.timeZone == ZoneLookup.AUTO) tr("automatique") else tr("choisi à la main")
@@ -1258,6 +1305,7 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
         mode = a.prefs.mode
         renderModes()
         if (!syncing) refreshSync()
+        if (::aiBody.isInitialized) fillAi()
     }
 
     override fun onSnapshot(s: Snapshot) {

@@ -34,6 +34,7 @@ class Icon(context: Context, kind: Kind, color: Int) : View(context) {
         LID(R.drawable.ic_lid),
         LINK(R.drawable.ic_link),
         LIST(R.drawable.ic_list),
+        MIC(R.drawable.ic_mic),
         MINUS(R.drawable.ic_minus),
         PAUSE(R.drawable.ic_pause),
         PHONE(R.drawable.ic_phone),
