@@ -26,6 +26,7 @@ import app.toque.core.machine.RootShell
 import app.toque.core.machine.Snapshot
 import app.toque.core.time.ZoneLookup
 import app.toque.recipes.LidlSync
+import app.toque.recipes.CommunitySync
 import app.toque.recipes.CookomixSync
 import app.toque.recipes.OnlineSync
 import app.toque.recipes.SyncService
@@ -238,6 +239,8 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
         }, Ui.lp(t = 4))
 
         cookomixSection()
+        mealieSection()
+        communitySection()
 
         // ---- Mises à jour (versions publiées sur github.com/rhaiza93/bae-cuisine)
         val updates = section(right, tr("Mises à jour"), Icon.Kind.SYNC)
@@ -300,7 +303,7 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
         cats += Cat(tr("Connexion"), Icon.Kind.WIFI, p(tr("Wi-Fi"), "Home Assistant", tr("Notifications")))
         cats += Cat(tr("Sons et lumière"), Icon.Kind.VOLUME, p(tr("Sons et lumière")))
         cats += Cat(tr("Sécurité"), Icon.Kind.SHIELD, p(tr("Sécurité")))
-        cats += Cat(tr("Recettes"), Icon.Kind.DOWNLOAD, p(tr("Recettes Lidl"), tr("Recettes Cookomix")))
+        cats += Cat(tr("Recettes"), Icon.Kind.DOWNLOAD, p(tr("Recettes Lidl"), tr("Recettes Cookomix"), tr("Mealie"), tr("Communauté Toque")))
         cats += Cat(tr("Mises à jour"), Icon.Kind.SYNC, p(tr("Mises à jour")))
         cats += Cat(tr("Mon activité"), Icon.Kind.CALENDAR, emptyList()) { ActivityScreen(a) }
         // Accès à Android en deux gestes : Réglages, puis cette ligne. Elle passe par
@@ -968,6 +971,75 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
         note(s, tr("Recettes dont un réglage a dû être modifié (vitesse, température ou durée) pour respecter les limites du robot."))
         s.addView(toggle(tr("Synchro Cookomix chaque nuit"), a.prefs.cookomixAuto) { a.prefs.cookomixAuto = it }, Ui.lp(t = 18))
         state.post { follow() }
+    }
+
+    // ---- Mealie : les recettes de son propre serveur
+    private fun mealieSection() {
+        val s = section(menu, tr("Mealie"), Icon.Kind.BOOK)
+        s.addView(Ui.text(c, tr("Toutes les recettes de votre serveur Mealie, en lecture seule. Les réglages écrits dans les étapes sont proposés, à vérifier avant de lancer."),
+            16f, Ui.TEXT2).apply { setLineSpacing(0f, 1.15f) })
+        val state = Ui.text(c, "", 16f, Ui.TEXT)
+        s.addView(state, Ui.lp(t = 10))
+        val linkBtn = Ui.button(c, tr("Relier un serveur Mealie"), Ui.Style.PRIMARY, Icon.Kind.LINK, height = 58) { a.push(MealieLinkScreen(a)) }
+        val syncBtn = Ui.button(c, tr("Synchroniser"), Ui.Style.PRIMARY, Icon.Kind.SYNC, height = 58) {
+            a.app.mealie.sync { r -> if (r != null) a.toast(r.message, if (r.ok) Ui.OK else Ui.WARN) }
+        }
+        val unlinkBtn = Ui.button(c, tr("Délier Mealie"), Ui.Style.GHOST, height = 52) {
+            a.confirm(tr("Délier Mealie"), tr("Les recettes Mealie partent du robot. Rien ne change sur votre serveur."), tr("Délier Mealie")) { a.app.mealie.unlink() }
+        }
+        s.addView(linkBtn, Ui.lp(Ui.WRAP, Ui.WRAP, t = 12))
+        s.addView(syncBtn, Ui.lp(Ui.WRAP, Ui.WRAP, t = 12))
+        s.addView(unlinkBtn, Ui.lp(Ui.WRAP, Ui.WRAP, t = 8))
+        fun refresh() {
+            val on = a.prefs.mealieLinked
+            state.text = when {
+                !on -> tr("Aucun serveur relié.")
+                a.app.mealie.busy -> tr("Synchronisation…")
+                else -> a.prefs.mealieUrl + a.prefs.mealieLastResult.let { if (it.isEmpty()) "" else "\n" + tr("Dernière synchro le %s", it) }
+            }
+            linkBtn.visibility = if (on) View.GONE else View.VISIBLE
+            syncBtn.visibility = if (on) View.VISIBLE else View.GONE
+            unlinkBtn.visibility = if (on) View.VISIBLE else View.GONE
+            Ui.setButtonEnabled(syncBtn, !a.app.mealie.busy)
+        }
+        // abonné seulement tant que la page est à l'écran
+        var off: (() -> Unit)? = null
+        state.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { off = a.app.mealie.onChange { refresh() }; refresh() }
+            override fun onViewDetachedFromWindow(v: View) { off?.invoke(); off = null }
+        })
+        refresh()
+    }
+
+    // ---- Communauté Toque : recettes publiques de toqueapp.org, sans compte
+    private fun communitySection() {
+        val s = section(menu, tr("Communauté Toque"), Icon.Kind.GLOBE)
+        s.addView(Ui.text(c, tr("Les recettes publiques de toqueapp.org, écrites par d'autres propriétaires, en français et dans la langue de l'appli. Sans compte, en lecture seule. Chaque réglage est à vérifier avant de lancer."),
+            16f, Ui.TEXT2).apply { setLineSpacing(0f, 1.15f) })
+        val state = Ui.text(c, "", 16f, Ui.TEXT)
+        fun refresh() {
+            state.text = when {
+                CommunitySync.isRunning -> tr("Synchronisation…")
+                a.prefs.communityLastResult.isEmpty() -> tr("Jamais synchronisé")
+                else -> tr("Dernière synchro le %s", a.prefs.communityLastResult)
+            }
+        }
+        fun background(work: (CommunitySync) -> Unit) {
+            val sync = CommunitySync(a.app)
+            Thread({ work(sync); a.runOnUiThread { refresh() } }, "toque-communaute").start()
+            state.postDelayed({ refresh() }, 300)
+        }
+        fun start() = background { val r = it.sync(); a.runOnUiThread { a.toast(r.message, if (r.ok) Ui.OK else Ui.WARN) } }
+        s.addView(toggle(tr("Recevoir ces recettes"), a.prefs.community) { on ->
+            a.prefs.community = on
+            if (on) start() else background { it.remove() }
+        }, Ui.lp(t = 18))
+        s.addView(state, Ui.lp(t = 10))
+        s.addView(Ui.button(c, tr("Synchroniser"), Ui.Style.SECONDARY, Icon.Kind.SYNC, height = 58) {
+            if (a.prefs.community && !CommunitySync.isRunning) start()
+        }, Ui.lp(Ui.WRAP, Ui.WRAP, t = 12))
+        note(s, tr("Ensuite, une fois par semaine, la nuit."))
+        refresh()
     }
 
     private fun refreshTime(message: String? = null) {

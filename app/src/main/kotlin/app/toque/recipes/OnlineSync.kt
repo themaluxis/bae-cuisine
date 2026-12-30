@@ -228,7 +228,7 @@ class OnlineSync(private val context: Context, private val prefs: Prefs, private
     }
 
     /** Photo réduite (800 px de large au plus) en WebP, enregistrée sous le nom de fichier de l'URL, avec sa vignette. */
-    internal fun savePhoto(url: String) {
+    internal fun savePhoto(url: String, name: String = RecipeRepo.photoName(url)) {
         val bytes = download(url, emptyMap(), 8 * 1024 * 1024)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
@@ -255,7 +255,6 @@ class OnlineSync(private val context: Context, private val prefs: Prefs, private
             if (scaled !== bmp) bmp.recycle()
             bmp = scaled
         }
-        val name = RecipeRepo.photoName(url)
         // WebP (≈ 2 fois plus léger que le JPEG) + vignette 360 px pour les listes du téléphone
         val large = File(repo.imagesDir, name)
         Thumbs.saveLarge(bmp, large)

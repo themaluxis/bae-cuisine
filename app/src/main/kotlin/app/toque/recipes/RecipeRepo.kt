@@ -240,7 +240,7 @@ class RecipeRepo(private val context: Context, private val prefs: Prefs = Prefs(
         val t0 = System.currentTimeMillis()
         val sign = signature()
         val lidl = ArrayList<Recipe>()
-        helper.readableDatabase.rawQuery("SELECT json FROM recipes WHERE id NOT LIKE '$CKX%'", null).use { c ->
+        helper.readableDatabase.rawQuery("SELECT json FROM recipes WHERE id NOT LIKE '$CKX%' AND id NOT LIKE '$COMMUNITY%' AND id NOT LIKE '$MEALIE%'", null).use { c ->
             while (c.moveToNext()) {
                 lidl += try {
                     RecipeCodec.decode(c.getString(0), RecipeSource.IMPORTED)
@@ -300,18 +300,24 @@ class RecipeRepo(private val context: Context, private val prefs: Prefs = Prefs(
             // Cookomix ensuite, par lots : jamais les deux catalogues entiers en mémoire
             val titles = RecipeCleaner.titleKeys(ready)
             total = ready.size
-            val batch = ArrayList<Recipe>(CKX_BATCH)
-            fun flush() {
-                for (x in RecipeCleaner.prepareMore(batch, titles)) insert(total++, x)
-                batch.clear()
-            }
-            db.rawQuery("SELECT json FROM recipes WHERE id LIKE '$CKX%' ORDER BY id", null).use { c ->
-                while (c.moveToNext()) {
-                    batch += try { RecipeCodec.decode(c.getString(0), RecipeSource.IMPORTED) } catch (_: Exception) { null } ?: continue
-                    if (batch.size >= CKX_BATCH) flush()
+            fun more(prefix: String, clean: (List<Recipe>) -> List<Recipe>) {
+                val batch = ArrayList<Recipe>(CKX_BATCH)
+                fun flush() {
+                    for (x in clean(batch)) insert(total++, x)
+                    batch.clear()
                 }
+                db.rawQuery("SELECT json FROM recipes WHERE id LIKE '$prefix%' ORDER BY id", null).use { c ->
+                    while (c.moveToNext()) {
+                        batch += try { RecipeCodec.decode(c.getString(0), RecipeSource.IMPORTED) } catch (_: Exception) { null } ?: continue
+                        if (batch.size >= CKX_BATCH) flush()
+                    }
+                }
+                flush()
             }
-            flush()
+            more(CKX) { RecipeCleaner.prepareMore(it, titles) }
+            more(COMMUNITY) { RecipeCleaner.prepareMore(it, titles) }
+            // celles du propriétaire : aucune écartée, même si leur titre existe déjà
+            more(MEALIE) { RecipeCleaner.prepareOwn(it) }
             db.execSQL("INSERT OR REPLACE INTO meta (name, value) VALUES ('signature', ?)", arrayOf(sign))
             db.setTransactionSuccessful()
         } finally {
@@ -663,8 +669,11 @@ class RecipeRepo(private val context: Context, private val prefs: Prefs = Prefs(
     }.get()
 
     /** Retire du catalogue Cookomix les recettes absentes de [keep] ; les autres sources ne sont pas touchées. */
-    fun removeCookomixExcept(keep: Set<String>) =
-        removeAllExcept(ids().filterTo(HashSet()) { !it.startsWith(CKX) || it in keep }, rebuild = false)
+    fun removeCookomixExcept(keep: Set<String>) = removeExcept(CKX, keep)
+
+    /** Même chose pour une autre source, reconnue au début de ses identifiants. */
+    fun removeExcept(prefix: String, keep: Set<String>) =
+        removeAllExcept(ids().filterTo(HashSet()) { !it.startsWith(prefix) || it in keep }, rebuild = false)
 
     /** Supprime les recettes absentes de [keep] (catalogue miroir de la source). */
     fun removeAllExcept(keep: Set<String>, rebuild: Boolean = true) {
@@ -731,9 +740,11 @@ class RecipeRepo(private val context: Context, private val prefs: Prefs = Prefs(
     companion object {
         /** Nom du fichier local d'une photo : dernier segment de l'adresse, sans « ?… » (paramètres de Wikimedia). */
         /** À augmenter quand RecipeCleaner, le résumé ou l'index changent : le catalogue est alors préparé à nouveau. */
-        private const val PREPARE_VERSION = 5   // 5 : « kcal » dans les résumés envoyés au téléphone
+        private const val PREPARE_VERSION = 6   // 6 : communauté Toque et Mealie à part ; 5 : « kcal » dans les résumés envoyés au téléphone
         private const val TAG_SEP = "\u0001"
         private const val CKX = app.toque.core.recipes.CookomixCatalog.ID_PREFIX
+        private const val COMMUNITY = app.toque.core.site.ToqueCommunity.ID_PREFIX
+        private const val MEALIE = app.toque.core.mealie.MealieRecipes.ID_PREFIX
         private const val CKX_BATCH = 50
 
         fun photoName(url: String): String = url.substringAfterLast('/').substringBefore('?')

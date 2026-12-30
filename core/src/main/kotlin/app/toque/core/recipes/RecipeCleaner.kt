@@ -204,6 +204,15 @@ object RecipeCleaner {
         r.takeIf { keep(it) && titles.add(titleKey(it.title)) }
     }
 
+    /**
+     * Recettes du propriétaire (son serveur Mealie) : jamais écartées, ni pour un titre déjà pris ni faute de réglage.
+     * Un enchaînement que les limites refusent perd ses réglages (étapes à la main) au lieu de disparaître.
+     */
+    fun prepareOwn(batch: List<Recipe>): List<Recipe> = batch.map { r0 ->
+        val r = try { clean(r0) } catch (_: Exception) { r0 }
+        if (safe(r)) r else r.copy(steps = r.steps.map { it.copy(machine = null, needsReview = false) })
+    }
+
     fun titleKeys(all: List<Recipe>): MutableSet<String> = all.mapTo(HashSet()) { titleKey(it.title) }
 
     fun prepareAll(all: List<Recipe>): List<Recipe> {

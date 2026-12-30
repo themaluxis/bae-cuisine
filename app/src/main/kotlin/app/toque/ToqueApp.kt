@@ -58,6 +58,8 @@ class ToqueApp : Application() {
         app.toque.core.recipes.ReviewBook(java.io.File(filesDir, "reglages-verifies.json")) { msg -> log.write("vérification", msg) }
     }
 
+    /** Serveur Mealie relié (recettes auto-hébergées, en lecture seule). */
+    val mealie: app.toque.mealie.MealieAccount by lazy { app.toque.mealie.MealieAccount(this) }
     /** Publication MQTT en lecture seule vers Home Assistant (Réglages › Connexion). */
     val homeAssistant: HomeAssistant by lazy { HomeAssistant(this) }
     /** Recette ouverte en pas à pas à l'écran et étape montrée (pour Home Assistant). */

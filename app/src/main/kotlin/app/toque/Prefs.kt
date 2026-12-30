@@ -177,6 +177,56 @@ class Prefs(context: Context) {
             p.edit().putBoolean("cookomixAdapted", v).commit()
         }
 
+    // Serveur Mealie relié (mêmes noms que Toque) : le mot de passe n'est jamais gardé, seulement le jeton du robot
+    var mealieUrl: String
+        get() = p.getString("mealieUrl", "") ?: ""
+        set(v) {
+            p.edit().putString("mealieUrl", v).commit()
+        }
+
+    var mealieToken: String
+        get() = p.getString("mealieToken", "") ?: ""
+        set(v) {
+            p.edit().putString("mealieToken", v).commit()
+        }
+
+    var mealieTokenId: Long
+        get() = p.getLong("mealieTokenId", 0L)
+        set(v) {
+            p.edit().putLong("mealieTokenId", v).commit()
+        }
+
+    var mealieLastResult: String
+        get() = p.getString("mealieLastResult", "") ?: ""
+        set(v) {
+            p.edit().putString("mealieLastResult", v).commit()
+        }
+
+    val mealieLinked: Boolean get() = mealieUrl.isNotBlank() && mealieToken.isNotBlank()
+
+    fun forgetMealie() {
+        p.edit().remove("mealieUrl").remove("mealieToken").remove("mealieTokenId").remove("mealieLastResult").commit()
+    }
+
+    /** Recettes publiques de toqueapp.org reçues sur ce robot (coupé au départ) ; dernière liste complète. */
+    var community: Boolean
+        get() = p.getBoolean("community", false)
+        set(v) {
+            p.edit().putBoolean("community", v).commit()
+        }
+
+    var communityLastMs: Long
+        get() = p.getLong("communityLastMs", 0L)
+        set(v) {
+            p.edit().putLong("communityLastMs", v).commit()
+        }
+
+    var communityLastResult: String
+        get() = p.getString("communityLastResult", "") ?: ""
+        set(v) {
+            p.edit().putString("communityLastResult", v).commit()
+        }
+
     // Home Assistant (MQTT, lecture seule) : mêmes noms que Toque, ses réglages sont repris tels quels
     var mqttEnabled: Boolean
         get() = p.getBoolean("mqttEnabled", false)

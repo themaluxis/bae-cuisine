@@ -82,6 +82,10 @@ class SyncService : IntentService("toque-synchro") {
                 wifi.acquire()
                 OnlineSync(c, app.prefs, app.recipes, app.log).sync()
                 if (app.prefs.cookomixAuto) CookomixSync(c, app.prefs, app.recipes, app.log) { cooking(app) }.sync()
+                // courtes, et une à la fois : la suivante attendra demain si la cuisine a repris
+                if (app.prefs.mealieLinked && !cooking(app)) app.mealie.syncNow()
+                val community = CommunitySync(app)
+                if (community.due() && !cooking(app)) community.sync()
             } finally {
                 if (wifi.isHeld) wifi.release()
                 if (cpu.isHeld) cpu.release()
