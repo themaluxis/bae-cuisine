@@ -106,6 +106,7 @@ Check "install-robot.ps1 says so instead of choosing, when the robot is neither 
 Check "the installer zip (release.yml) bundles every .ps1 that install-robot/restore-robot dot-source" {
     $yml = Get-Content (Join-Path (Split-Path $Tools) ".github/workflows/release.yml") -Raw
     $zipLine = [regex]::Match($yml, '(?m)^\s*zip -r BaeCuisine-Installeur\.zip (.+)$').Groups[1].Value
+    if ($yml -notmatch "BaeCuisine-Installeur") { return $true }   # personal version: no installer zip published
     if (-not $zipLine) { throw "zip line not found in release.yml" }
     $missing = @()
     foreach ($s in "install-robot.ps1", "restore-robot.ps1") {
