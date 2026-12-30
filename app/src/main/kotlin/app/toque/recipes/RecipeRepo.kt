@@ -249,9 +249,12 @@ class RecipeRepo(private val context: Context, private val prefs: Prefs = Prefs(
                 } ?: continue
             }
         }
+        // lues dans la base : la liste en mémoire n'est remplie qu'après cette préparation
+        val favs = HashSet<String>()
+        helper.readableDatabase.rawQuery("SELECT id FROM favorites", null).use { c -> while (c.moveToNext()) favs += c.getString(0) }
         // nettoyage + filtre + doublons (Bae d'abord, puis Lidl)
         val ready = try {
-            RecipeCleaner.prepareAll(bae + lidl)
+            RecipeCleaner.prepareAll(bae + lidl, favs)
         } catch (e: Throwable) {
             // jamais d'appli bloquée par le nettoyage : catalogue brut (les limites restent vérifiées par Safety.kt)
             (context.applicationContext as? app.toque.ToqueApp)?.log?.error("recettes", "nettoyage impossible : $e")
@@ -315,7 +318,7 @@ class RecipeRepo(private val context: Context, private val prefs: Prefs = Prefs(
                 flush()
             }
             more(CKX) { RecipeCleaner.prepareMore(it, titles) }
-            more(COMMUNITY) { RecipeCleaner.prepareMore(it, titles) }
+            more(COMMUNITY) { b -> RecipeCleaner.prepareMore(b.map { app.toque.core.site.ToqueCommunity.toReview(it) }, titles) }
             // celles du propriétaire : aucune écartée, même si leur titre existe déjà
             more(MEALIE) { RecipeCleaner.prepareOwn(it) }
             db.execSQL("INSERT OR REPLACE INTO meta (name, value) VALUES ('signature', ?)", arrayOf(sign))

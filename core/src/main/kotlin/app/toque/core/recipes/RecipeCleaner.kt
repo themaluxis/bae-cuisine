@@ -215,7 +215,8 @@ object RecipeCleaner {
 
     fun titleKeys(all: List<Recipe>): MutableSet<String> = all.mapTo(HashSet()) { titleKey(it.title) }
 
-    fun prepareAll(all: List<Recipe>): List<Recipe> {
+    /** [favorites] : jamais écartées comme doublon, la personne a choisi celles-là (deux presque pareilles restent alors). */
+    fun prepareAll(all: List<Recipe>, favorites: Set<String> = emptySet()): List<Recipe> {
         val ids = HashSet<String>()
         val titles = HashSet<String>()
         val list = ArrayList<Recipe>(all.size)
@@ -223,13 +224,13 @@ object RecipeCleaner {
             val r = try { clean(r0) } catch (_: Exception) { continue }
             if (!keep(r)) continue
             if (!ids.add(r.id)) continue
-            if (!titles.add(titleKey(r.title))) continue
+            if (!titles.add(titleKey(r.title)) && r.id !in favorites) continue
             list += r
         }
         fun rank(r: Recipe) = (if (r.id.startsWith("web-")) 0 else 10) + (if (r.image.isNotBlank()) 0 else 1)
         val best = HashMap<String, Recipe>()
         for (r in list) { val k = dupKey(r.title); val b = best[k]; if (b == null || rank(r) < rank(b)) best[k] = r }
-        val byTitle = list.filter { best[dupKey(it.title)] === it }
+        val byTitle = list.filter { best[dupKey(it.title)] === it || it.id in favorites }
         class Sig(val r: Recipe, val ing: Set<String>, val mac: List<String>)
         val sigs = byTitle.map { r ->
             Sig(r, r.allIngredients.map { Norm.of(it.name).split(',', '(')[0].trim() + "|" + it.qty }.toSet(),
@@ -257,7 +258,10 @@ object RecipeCleaner {
                 var k = 0
                 for (m in a.mac) { val q = rest.indexOf(m); if (q >= 0) { k++; rest.removeAt(q) } }
                 if (k.toDouble() / maxOf(a.mac.size, b.mac.size, 1) >= 0.8) {
-                    if (rank(b.r) < rank(a.r)) { gone[x] = true; break } else gone[y] = true
+                    val keepA = a.r.id in favorites
+                    val keepB = b.r.id in favorites
+                    if (keepA && keepB) continue
+                    if (keepB || (!keepA && rank(b.r) < rank(a.r))) { gone[x] = true; break } else gone[y] = true
                 }
             }
         }

@@ -16,8 +16,8 @@ android {
         // Pour publier une mise à jour : augmenter les deux valeurs puis pousser sur GitHub
         // (la version est publiée automatiquement, voir .github/workflows/release.yml).
         // Au-dessus de Toque 0.17.0 (26), pour s'installer par-dessus.
-        versionCode = 100
-        versionName = "1.8.0.1"
+        versionCode = 101
+        versionName = "1.8.0.2"
     }
 
     signingConfigs {

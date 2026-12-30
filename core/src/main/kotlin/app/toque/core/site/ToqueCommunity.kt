@@ -55,8 +55,7 @@ class ToqueCommunity(private val transport: HttpTransport, private val baseUrl: 
         val r = RecipeCodec.fromMap(m, RecipeSource.IMPORTED) ?: return null
         val settings = m["steps"].list().count { it.obj()["machine"] != null }
         if (settings == 0 || settings != r.machineSteps) return null
-        return r.copy(source = RecipeSource.IMPORTED, favorite = false, image = photoUrl(m["site"].obj().str("image")),
-            steps = r.steps.map { it.copy(needsReview = it.machine != null) })
+        return toReview(r.copy(source = RecipeSource.IMPORTED, favorite = false, image = photoUrl(m["site"].obj().str("image"))))
     }
 
     /** Photo servie par le site lui-même (petite version), jamais une autre adresse. */
@@ -67,6 +66,9 @@ class ToqueCommunity(private val transport: HttpTransport, private val baseUrl: 
     }
 
     companion object {
+        /** Chaque réglage à vérifier, aussi pour une recette copiée par Toque avant le passage à Bae : lui ne le notait pas. */
+        fun toReview(r: Recipe): Recipe = r.copy(steps = r.steps.map { it.copy(needsReview = it.machine != null) })
+
         const val ID_PREFIX = "toqueapp-"
         private const val MAX_PAGES = 100
         private val ID = Regex("toqueapp-\\d{1,9}")

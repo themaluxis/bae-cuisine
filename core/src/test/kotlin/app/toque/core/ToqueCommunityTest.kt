@@ -40,4 +40,21 @@ class ToqueCommunityTest {
         for (reply in listOf(HttpReply(500, "{}"), HttpReply(200, "<html>"), HttpReply(200, "{}")))
             assertTrue(runCatching { ToqueCommunity(HttpTransport { _, _, _, _ -> reply }).all("fr") }.exceptionOrNull() is IOException)
     }
+
+    /** Passage de Toque à Bae : ses recettes de la communauté n'ont pas la mention « à vérifier ». */
+    @Test fun recipesCopiedByToqueStillHaveToBeReviewed() {
+        val m = app.toque.core.recipes.StepMachine(app.toque.core.recipes.StepProgram.MANUAL, seconds = 30, speed = 3, tempC = 0)
+        val r = app.toque.core.recipes.Recipe(id = "toqueapp-1", title = "Soupe", steps = listOf(app.toque.core.recipes.Step("Mixer", m), app.toque.core.recipes.Step("Servir")))
+        assertEquals(listOf(true, false), ToqueCommunity.toReview(r).steps.map { it.needsReview })
+    }
+
+    @Test fun aFavoriteIsNeverDroppedAsADuplicate() {
+        val m = app.toque.core.recipes.StepMachine(app.toque.core.recipes.StepProgram.MANUAL, seconds = 30, speed = 3, tempC = 0)
+        fun r(id: String, title: String) = app.toque.core.recipes.Recipe(id = id, title = title, steps = listOf(app.toque.core.recipes.Step("Mixer", m)))
+        val all = listOf(r("web-1", "Béchamel"), r("web-2", "Béchamel"), r("web-3", "Béchamel maison"))
+        val clean = app.toque.core.recipes.RecipeCleaner
+        assertEquals(listOf("web-1"), clean.prepareAll(all).map { it.id })
+        assertEquals(listOf("web-1", "web-3"), clean.prepareAll(all, setOf("web-3")).map { it.id })
+        assertEquals(listOf("web-1", "web-2"), clean.prepareAll(all, setOf("web-2")).map { it.id })
+    }
 }
