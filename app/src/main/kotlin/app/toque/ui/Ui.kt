@@ -226,6 +226,23 @@ object Ui {
         return t
     }
 
+    /** Libellé et interrupteur Oui / Non, comme les rubriques des Réglages. */
+    fun switchRow(c: Context, label: String, initial: Boolean, onChange: (Boolean) -> Unit): LinearLayout {
+        val row = horizontal(c)
+        row.addView(text(c, label, 19f, TEXT), LinearLayout.LayoutParams(0, WRAP, 1f))
+        var state = initial
+        val sw = text(c, "", 16f, TEXT, MEDIUM).apply { gravity = Gravity.CENTER }
+        fun paint() {
+            sw.text = if (state) app.toque.core.i18n.tr("Oui") else app.toque.core.i18n.tr("Non")
+            sw.setTextColor(if (state) ON_ACCENT else TEXT2)
+            sw.background = round(if (state) ACCENT else SURFACE3, 24f)
+        }
+        paint()
+        sw.setOnClickListener { state = !state; paint(); onChange(state) }
+        row.addView(sw, LinearLayout.LayoutParams(u(84), u(46)))
+        return row
+    }
+
     fun card(c: Context, radius: Float = 24f, color: Int = SURFACE): LinearLayout = vertical(c).apply {
         background = round(color, radius)
         setPadding(u(20), u(18), u(20), u(18))

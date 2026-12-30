@@ -105,7 +105,13 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
         wifi.addView(Ui.button(c, tr("Choisir le réseau Wi-Fi"), Ui.Style.PRIMARY, Icon.Kind.WIFI, height = 58) {
             a.openAndroidSettings(android.provider.Settings.ACTION_WIFI_SETTINGS)
         }, Ui.lp(t = 12))
+        wifi.addView(Ui.button(c, tr("Reconnecter le Wi-Fi"), Ui.Style.SECONDARY, Icon.Kind.SYNC, height = 58) { a.push(WifiScreen(a)) }, Ui.lp(t = 10))
         renderWifi()
+
+        // ---- Home Assistant
+        val ha = section(left, "Home Assistant", Icon.Kind.HOME)
+        note(ha, tr("L'état du robot (température, balance, recette en cours) dans votre maison connectée, en lecture seule."))
+        ha.addView(Ui.button(c, tr("Régler la connexion MQTT"), Ui.Style.PRIMARY, Icon.Kind.HOME, height = 58) { a.push(HomeAssistantScreen(a)) }, Ui.lp(t = 12))
 
         // ---- Machine
         val machine = section(left, tr("Machine"), Icon.Kind.CPU)
@@ -291,7 +297,7 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
         fun p(vararg t: String) = t.mapNotNull { x -> pages.firstOrNull { it.title == x } }
         cats += Cat(tr("Mon alimentation"), Icon.Kind.FOOD, p(tr("Régime alimentaire"), tr("Allergies et exclusions"), tr("Calories")))
         cats += Cat(tr("Téléphone"), Icon.Kind.PHONE, p(tr("Appli téléphone")))
-        cats += Cat(tr("Connexion"), Icon.Kind.WIFI, p(tr("Wi-Fi"), tr("Notifications")))
+        cats += Cat(tr("Connexion"), Icon.Kind.WIFI, p(tr("Wi-Fi"), "Home Assistant", tr("Notifications")))
         cats += Cat(tr("Sons et lumière"), Icon.Kind.VOLUME, p(tr("Sons et lumière")))
         cats += Cat(tr("Sécurité"), Icon.Kind.SHIELD, p(tr("Sécurité")))
         cats += Cat(tr("Recettes"), Icon.Kind.DOWNLOAD, p(tr("Recettes Lidl"), tr("Recettes Cookomix")))

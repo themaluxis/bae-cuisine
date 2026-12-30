@@ -177,6 +177,43 @@ class Prefs(context: Context) {
             p.edit().putBoolean("cookomixAdapted", v).commit()
         }
 
+    // Home Assistant (MQTT, lecture seule) : mêmes noms que Toque, ses réglages sont repris tels quels
+    var mqttEnabled: Boolean
+        get() = p.getBoolean("mqttEnabled", false)
+        set(v) {
+            p.edit().putBoolean("mqttEnabled", v).commit()
+        }
+
+    var mqttHost: String
+        get() = p.getString("mqttHost", "") ?: ""
+        set(v) {
+            p.edit().putString("mqttHost", v).commit()
+        }
+
+    var mqttPort: Int
+        get() = p.getInt("mqttPort", 1883)
+        set(v) {
+            p.edit().putInt("mqttPort", v).commit()
+        }
+
+    var mqttUser: String
+        get() = p.getString("mqttUser", "") ?: ""
+        set(v) {
+            p.edit().putString("mqttUser", v).commit()
+        }
+
+    var mqttPassword: String
+        get() = p.getString("mqttPassword", "") ?: ""
+        set(v) {
+            p.edit().putString("mqttPassword", v).commit()
+        }
+
+    var mqttTopic: String
+        get() = p.getString("mqttTopic", "")?.ifBlank { null } ?: app.toque.core.mqtt.RobotStatus.DEFAULT_TOPIC
+        set(v) {
+            p.edit().putString("mqttTopic", v).commit()
+        }
+
     var cookomixLastResult: String
         get() = p.getString("cookomixLastResult", "") ?: ""
         set(v) {

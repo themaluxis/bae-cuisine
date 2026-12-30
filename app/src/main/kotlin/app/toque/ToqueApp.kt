@@ -58,6 +58,11 @@ class ToqueApp : Application() {
         app.toque.core.recipes.ReviewBook(java.io.File(filesDir, "reglages-verifies.json")) { msg -> log.write("vérification", msg) }
     }
 
+    /** Publication MQTT en lecture seule vers Home Assistant (Réglages › Connexion). */
+    val homeAssistant: HomeAssistant by lazy { HomeAssistant(this) }
+    /** Recette ouverte en pas à pas à l'écran et étape montrée (pour Home Assistant). */
+    @Volatile var liveRecipe: Pair<app.toque.core.recipes.Recipe, Int>? = null
+
     /** Plantages de l'interface à la suite (lus par le filet anti-enfermement `bae-home.sh`). */
     val crashes: CrashStreak by lazy { CrashStreak(java.io.File(filesDir, CrashStreak.FILE)) }
 
@@ -98,6 +103,7 @@ class ToqueApp : Application() {
         try { app.toque.update.RobotUpdateHost(this).clear() } catch (e: Throwable) { log.write("maj", "dossier d'envoi : $e") }
         // serveur de l'appli téléphone (Réglages › Appli téléphone) : une erreur ne doit jamais empêcher l'interface de démarrer
         try { WebControl.apply(this) } catch (e: Throwable) { log.error("web", "démarrage impossible : $e") }
+        try { homeAssistant.restart() } catch (e: Throwable) { log.error("mqtt", "démarrage impossible : $e") }
         // Compilation native : sous le filtre `quicken` d'Android 8.1, n'importe quelle constante de texte
         // peut se lire `null` sur ce robot (cf. app.toque.core.update.DexFilter). Sans effet sur le Connect.
         app.toque.update.DexCheck.start(this)
