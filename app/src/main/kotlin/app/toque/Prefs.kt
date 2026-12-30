@@ -163,6 +163,26 @@ class Prefs(context: Context) {
             p.edit().putString("lastSyncResult", v).commit()
         }
 
+    /** Catalogue Cookomix : la première synchro est lancée à la main ; ensuite, chaque nuit si [cookomixAuto]. */
+    var cookomixAuto: Boolean
+        get() = p.getBoolean("cookomixAuto", false)
+        set(v) {
+            p.edit().putBoolean("cookomixAuto", v).commit()
+        }
+
+    /** Garder aussi les recettes Cookomix dont un réglage a dû être modifié pour le robot. */
+    var cookomixAdapted: Boolean
+        get() = p.getBoolean("cookomixAdapted", true)
+        set(v) {
+            p.edit().putBoolean("cookomixAdapted", v).commit()
+        }
+
+    var cookomixLastResult: String
+        get() = p.getString("cookomixLastResult", "") ?: ""
+        set(v) {
+            p.edit().putString("cookomixLastResult", v).commit()
+        }
+
     var vendorSession: Boolean
         get() = p.getBoolean("vendorSession", false)
         set(v) {

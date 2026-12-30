@@ -24,6 +24,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** Le serveur a répondu, mais pas 200 (à distinguer d'un serveur injoignable). */
+class HttpStatusException(val code: Int) : IOException(tr("réponse %d du serveur", code))
+
 /**
  * Recettes officielles du Monsieur Cuisine connect, téléchargées directement depuis
  * monsieur-cuisine.com (API publique, sans compte) : la liste complète, puis seulement les
@@ -225,7 +228,7 @@ class OnlineSync(private val context: Context, private val prefs: Prefs, private
     }
 
     /** Photo réduite (800 px de large au plus) en WebP, enregistrée sous le nom de fichier de l'URL, avec sa vignette. */
-    private fun savePhoto(url: String) {
+    internal fun savePhoto(url: String) {
         val bytes = download(url, emptyMap(), 8 * 1024 * 1024)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
@@ -264,7 +267,7 @@ class OnlineSync(private val context: Context, private val prefs: Prefs, private
         String(download(url, McOnline.headers(language), 4 * 1024 * 1024), Charsets.UTF_8)
 
     /** GET avec reprises espacées si le serveur demande de ralentir (429) ou est indisponible (5xx). */
-    private fun download(url: String, headers: Map<String, String>, maxBytes: Int): ByteArray {
+    internal fun download(url: String, headers: Map<String, String>, maxBytes: Int): ByteArray {
         var attempt = 0
         while (true) {
             attempt++
@@ -279,7 +282,7 @@ class OnlineSync(private val context: Context, private val prefs: Prefs, private
                     pause(5_000L * attempt)
                     continue
                 }
-                if (code != 200) throw IOException(tr("réponse %d du serveur", code))
+                if (code != 200) throw HttpStatusException(code)
                 c.inputStream.use { input ->
                     val out = ByteArrayOutputStream()
                     val buf = ByteArray(16 * 1024)

@@ -26,7 +26,9 @@ import app.toque.core.machine.RootShell
 import app.toque.core.machine.Snapshot
 import app.toque.core.time.ZoneLookup
 import app.toque.recipes.LidlSync
+import app.toque.recipes.CookomixSync
 import app.toque.recipes.OnlineSync
+import app.toque.recipes.SyncService
 import app.toque.ui.HomeScreenSetting
 import app.toque.ui.Icon
 import app.toque.ui.MainActivity
@@ -229,6 +231,8 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
             }
         }, Ui.lp(t = 4))
 
+        cookomixSection()
+
         // ---- Mises à jour (versions publiées sur github.com/rhaiza93/bae-cuisine)
         val updates = section(right, tr("Mises à jour"), Icon.Kind.SYNC)
         updText = Ui.text(c, "", 16f, Ui.TEXT2).apply { setLineSpacing(0f, 1.15f) }
@@ -290,7 +294,7 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
         cats += Cat(tr("Connexion"), Icon.Kind.WIFI, p(tr("Wi-Fi"), tr("Notifications")))
         cats += Cat(tr("Sons et lumière"), Icon.Kind.VOLUME, p(tr("Sons et lumière")))
         cats += Cat(tr("Sécurité"), Icon.Kind.SHIELD, p(tr("Sécurité")))
-        cats += Cat(tr("Recettes"), Icon.Kind.DOWNLOAD, p(tr("Recettes Lidl")))
+        cats += Cat(tr("Recettes"), Icon.Kind.DOWNLOAD, p(tr("Recettes Lidl"), tr("Recettes Cookomix")))
         cats += Cat(tr("Mises à jour"), Icon.Kind.SYNC, p(tr("Mises à jour")))
         cats += Cat(tr("Mon activité"), Icon.Kind.CALENDAR, emptyList()) { ActivityScreen(a) }
         // Accès à Android en deux gestes : Réglages, puis cette ligne. Elle passe par
@@ -926,6 +930,38 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
                 a.toast(r.message, if (r.ok) Ui.OK else Ui.WARN)
             }
         }.start()
+    }
+
+    // ---- Recettes Cookomix : tout le catalogue compatible (CookomixCatalog), lancé à la main la première fois
+    private fun cookomixSection() {
+        val s = section(menu, tr("Recettes Cookomix"), Icon.Kind.DOWNLOAD)
+        s.addView(Ui.text(c, tr("Ajoute les recettes de cookomix.com que ce robot sait faire. Elles sont écrites pour le Thermomix : chaque réglage est converti, puis limité par les sécurités du robot. Vérifiez chaque réglage les premières fois."),
+            16f, Ui.TEXT2).apply { setLineSpacing(0f, 1.15f) })
+        val state = Ui.text(c, "", 16f, Ui.TEXT)
+        fun refresh() {
+            val last = a.prefs.cookomixLastResult
+            state.text = CookomixSync.current.ifEmpty { if (last.isEmpty()) tr("Jamais synchronisé") else tr("Dernière synchro le %s", last) }
+        }
+        // l'écran rouvert pendant la synchro retrouve sa progression
+        fun follow() {
+            refresh()
+            if (CookomixSync.isRunning) view.postDelayed({ if (view.isAttachedToWindow) follow() }, 2_000) else refresh()
+        }
+        s.addView(state, Ui.lp(t = 10))
+        s.addView(Ui.button(c, tr("Synchroniser"), Ui.Style.PRIMARY, Icon.Kind.SYNC, height = 58) {
+            if (CookomixSync.isRunning) return@button
+            val bae = a.app
+            Thread({
+                val r = CookomixSync(bae, bae.prefs, bae.recipes, bae.log) { SyncService.cooking(bae) }.sync()
+                a.runOnUiThread { refresh(); a.toast(r.message, if (r.ok) Ui.OK else Ui.WARN) }
+            }, "toque-cookomix").start()
+            state.postDelayed({ follow() }, 500)
+        }, Ui.lp(Ui.WRAP, Ui.WRAP, t = 12))
+        note(s, tr("La première fois, comptez une heure ou plus : laissez le robot allumé. Interrompue, elle reprend où elle s'était arrêtée."))
+        s.addView(toggle(tr("Inclure les recettes adaptées"), a.prefs.cookomixAdapted) { a.prefs.cookomixAdapted = it }, Ui.lp(t = 18))
+        note(s, tr("Recettes dont un réglage a dû être modifié (vitesse, température ou durée) pour respecter les limites du robot."))
+        s.addView(toggle(tr("Synchro Cookomix chaque nuit"), a.prefs.cookomixAuto) { a.prefs.cookomixAuto = it }, Ui.lp(t = 18))
+        state.post { follow() }
     }
 
     private fun refreshTime(message: String? = null) {

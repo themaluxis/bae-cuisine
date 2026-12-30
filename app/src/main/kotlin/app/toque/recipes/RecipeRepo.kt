@@ -240,7 +240,7 @@ class RecipeRepo(private val context: Context, private val prefs: Prefs = Prefs(
         val t0 = System.currentTimeMillis()
         val sign = signature()
         val lidl = ArrayList<Recipe>()
-        helper.readableDatabase.rawQuery("SELECT json FROM recipes", null).use { c ->
+        helper.readableDatabase.rawQuery("SELECT json FROM recipes WHERE id NOT LIKE '$CKX%'", null).use { c ->
             while (c.moveToNext()) {
                 lidl += try {
                     RecipeCodec.decode(c.getString(0), RecipeSource.IMPORTED)
@@ -258,11 +258,12 @@ class RecipeRepo(private val context: Context, private val prefs: Prefs = Prefs(
             (bae + lidl).distinctBy { it.id }
         }
         lidl.clear()
+        var total = 0
         val db = helper.writableDatabase
         db.beginTransaction()
         try {
             db.delete("prepared", null, null)
-            for ((i, r) in ready.withIndex()) {
+            fun insert(i: Int, r: Recipe) {
                 val d = SearchIndex.docOf(r)
                 val v = ContentValues()
                 v.put("ord", i)
@@ -295,12 +296,28 @@ class RecipeRepo(private val context: Context, private val prefs: Prefs = Prefs(
                 v.put("terms", d.terms)
                 db.insertWithOnConflict("prepared", null, v, SQLiteDatabase.CONFLICT_REPLACE)
             }
+            for ((i, r) in ready.withIndex()) insert(i, r)
+            // Cookomix ensuite, par lots : jamais les deux catalogues entiers en mémoire
+            val titles = RecipeCleaner.titleKeys(ready)
+            total = ready.size
+            val batch = ArrayList<Recipe>(CKX_BATCH)
+            fun flush() {
+                for (x in RecipeCleaner.prepareMore(batch, titles)) insert(total++, x)
+                batch.clear()
+            }
+            db.rawQuery("SELECT json FROM recipes WHERE id LIKE '$CKX%' ORDER BY id", null).use { c ->
+                while (c.moveToNext()) {
+                    batch += try { RecipeCodec.decode(c.getString(0), RecipeSource.IMPORTED) } catch (_: Exception) { null } ?: continue
+                    if (batch.size >= CKX_BATCH) flush()
+                }
+            }
+            flush()
             db.execSQL("INSERT OR REPLACE INTO meta (name, value) VALUES ('signature', ?)", arrayOf(sign))
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
         }
-        log("${ready.size} recettes préparées en ${System.currentTimeMillis() - t0} ms")
+        log("$total recettes préparées en ${System.currentTimeMillis() - t0} ms")
     }
 
     private val phraseLock = Any()
@@ -645,6 +662,10 @@ class RecipeRepo(private val context: Context, private val prefs: Prefs = Prefs(
         out
     }.get()
 
+    /** Retire du catalogue Cookomix les recettes absentes de [keep] ; les autres sources ne sont pas touchées. */
+    fun removeCookomixExcept(keep: Set<String>) =
+        removeAllExcept(ids().filterTo(HashSet()) { !it.startsWith(CKX) || it in keep }, rebuild = false)
+
     /** Supprime les recettes absentes de [keep] (catalogue miroir de la source). */
     fun removeAllExcept(keep: Set<String>, rebuild: Boolean = true) {
         exec.submit {
@@ -712,6 +733,8 @@ class RecipeRepo(private val context: Context, private val prefs: Prefs = Prefs(
         /** À augmenter quand RecipeCleaner, le résumé ou l'index changent : le catalogue est alors préparé à nouveau. */
         private const val PREPARE_VERSION = 5   // 5 : « kcal » dans les résumés envoyés au téléphone
         private const val TAG_SEP = "\u0001"
+        private const val CKX = app.toque.core.recipes.CookomixCatalog.ID_PREFIX
+        private const val CKX_BATCH = 50
 
         fun photoName(url: String): String = url.substringAfterLast('/').substringBefore('?')
     }

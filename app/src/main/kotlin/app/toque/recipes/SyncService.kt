@@ -81,6 +81,7 @@ class SyncService : IntentService("toque-synchro") {
             try {
                 wifi.acquire()
                 OnlineSync(c, app.prefs, app.recipes, app.log).sync()
+                if (app.prefs.cookomixAuto) CookomixSync(c, app.prefs, app.recipes, app.log) { cooking(app) }.sync()
             } finally {
                 if (wifi.isHeld) wifi.release()
                 if (cpu.isHeld) cpu.release()
@@ -89,7 +90,7 @@ class SyncService : IntentService("toque-synchro") {
         }
 
         /** Programme ou recette guidée en cours (le moteur tourne, ou une recette attend un geste). */
-        private fun cooking(app: ToqueApp): Boolean {
+        fun cooking(app: ToqueApp): Boolean {
             val busy = try { app.machine.snapshot.busy } catch (_: Throwable) { false }
             val phase = try { WebControl.phase() } catch (_: Throwable) { "" }
             return busy || CookEngine.occupies(phase)

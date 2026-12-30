@@ -194,6 +194,18 @@ object RecipeCleaner {
      * même id ou même titre → la première ; titres proches → Lidl (« web-… ») d'abord, puis avec photo ;
      * même recette sous un autre nom (80 % d'ingrédients et de réglages identiques) → la mieux classée.
      */
+    /**
+     * Second catalogue (Cookomix), par petits lots pour ne jamais tenir deux catalogues en mémoire (1 Go de RAM) :
+     * même nettoyage et mêmes limites, doublons écartés sur le titre seulement. [titles] : clés déjà prises
+     * ([titleKeys] du premier catalogue), complétées ici.
+     */
+    fun prepareMore(batch: List<Recipe>, titles: MutableSet<String>): List<Recipe> = batch.mapNotNull { r0 ->
+        val r = try { clean(r0) } catch (_: Exception) { return@mapNotNull null }
+        r.takeIf { keep(it) && titles.add(titleKey(it.title)) }
+    }
+
+    fun titleKeys(all: List<Recipe>): MutableSet<String> = all.mapTo(HashSet()) { titleKey(it.title) }
+
     fun prepareAll(all: List<Recipe>): List<Recipe> {
         val ids = HashSet<String>()
         val titles = HashSet<String>()
