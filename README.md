@@ -36,6 +36,9 @@ dépôt-ci. Rien de ce qui suit n'a encore été essayé sur un robot.
 | Recettes Cookomix, d'après [MrCuisineConnectCookomix](https://github.com/aguiran/MrCuisineConnectCookomix) | à lancer dans les réglages | cookomix.com |
 | Portions : quantités, œufs et cuillères recalculés dans les étapes | actif | personne |
 | Écran Wi-Fi avec reconnexion | actif | personne |
+| Tri par origine (Lidl, Bae, Cookomix, Mealie, communauté) sur le robot et le téléphone | dès qu'une de ces trois dernières a des recettes | personne |
+| Heure : dernière heure connue remise à l'allumage, « --:-- » tant que le réseau ne l'a pas confirmée | actif | connectivitycheck.gstatic.com (Google), en plus des services de fuseau de Bae |
+| « Bol retiré » au lieu de « Couvercle ouvert » quand le bol n'est plus là | actif | personne |
 | Home Assistant (MQTT), **lecture seule** | coupé | ton serveur MQTT |
 | Mealie, lecture seule | coupé | ton serveur Mealie |
 | Recettes de la communauté toqueapp.org, sans compte | coupé | toqueapp.org |
@@ -43,7 +46,8 @@ dépôt-ci. Rien de ce qui suit n'a encore été essayé sur un robot.
 
 Les réglages des recettes importées sont à vérifier sur le robot avant le premier lancement. Portions, Wi-Fi, Home
 Assistant, Mealie, communauté et IA viennent de [Toque](https://github.com/Wuki60/MrCuisineVibeConnect) (MIT ;
-assistant IA par @relecand).
+assistant IA par @relecand). La dernière heure connue, « Bol retiré » et le tri par origine sont repris de
+[MrCuisineConnectCookomix](https://github.com/aguiran/MrCuisineConnectCookomix) d'aguiran (MIT).
 
 ## La démo en 30 secondes
 

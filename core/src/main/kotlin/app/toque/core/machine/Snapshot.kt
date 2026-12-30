@@ -204,6 +204,8 @@ data class Snapshot(
     val kind: JobKind? get() = if (jobKind.isEmpty()) null else JobKind.valueOf(jobKind)
     val running: Boolean get() = state == JobState.RUNNING || state == JobState.STARTING || state == JobState.STOPPING
     val busy: Boolean get() = running || state == JobState.PAUSED || turboActive
+    /** Bol retiré, et pas seulement couvercle ouvert : la base signale « couvercle ouvert » dans les deux cas. */
+    val bowlRemoved: Boolean get() = hasSample && lidOpen && !bowlDetected
     /** Contenu à traiter comme chaud : mesuré chaud, ou présumé chaud faute de mesure exploitable. */
     val hot: Boolean get() = contentMayBeHot || (hasSample && actualTempC >= Limits.HOT_C)
     /** Mixer vite demandera un accord : un palier plus tôt que [hot] (cf. [Limits.HOT_BLEND_C]). */

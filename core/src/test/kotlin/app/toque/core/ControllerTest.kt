@@ -2923,4 +2923,29 @@ class ControllerTest {
         b.step(3_000)
         assertTrue(b.c.handoverVerdict().ok)
     }
+
+    /** La base dit « couvercle ouvert » aussi quand le bol est retiré : mêmes refus et même pause, seul le mot change. */
+    @Test fun aRemovedBowlIsNamedButStopsExactlyLikeAnOpenLid() {
+        fun run(removed: Boolean): Bench {
+            val b = Bench(); b.ready()
+            assertTrue(b.c.startJob(Programs.manual(3, 0, Direction.CLOCKWISE, 60_000)).ok)
+            b.step(3_000)
+            if (removed) b.board.bowlPresent = false
+            b.board.lidOpen = true
+            b.step(1_500)
+            return b
+        }
+        val lid = run(false); val bowl = run(true)
+        for (b in listOf(lid, bowl)) {
+            assertEquals(JobState.PAUSED, b.c.snapshot().state)
+            assertEquals("LID", b.c.snapshot().pauseReason)
+            assertEquals(Operation.STOP.wire, b.tx.last()[1])
+            b.c.stop(); b.step(3_000); b.c.clearFinished()
+            assertTrue(b.c.startJob(Programs.manual(3, 0, Direction.CLOCKWISE, 60_000)).has("lid"))
+        }
+        assertFalse(lid.c.snapshot().bowlRemoved)
+        assertTrue(bowl.c.snapshot().bowlRemoved)
+        assertTrue(lid.events.any { it.type == EventType.JOB_PAUSED && it.message == "Couvercle ouvert" })
+        assertTrue(bowl.events.any { it.type == EventType.JOB_PAUSED && it.message == "Bol retiré" })
+    }
 }

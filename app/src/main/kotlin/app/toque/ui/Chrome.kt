@@ -174,6 +174,7 @@ class TopBar(private val a: MainActivity) : LinearLayout(a) {
 
     fun update(s: Snapshot) {
         updateRecipe()
+        if (s.lidOpen) Ui.chipText(lid).text = if (s.bowlRemoved) tr("Bol retiré") else tr("Couvercle ouvert")
         lid.visibility = if (s.hasSample && s.lidOpen) View.VISIBLE else View.GONE
         // Fond du bol ; la sonde du Connect n'envoie rien sous 37 °C. Sur une base qui renvoie 0 °C à
         // l'arrêt quelle que soit la chaleur du bol (le Smart), jamais une valeur basse qui se lirait

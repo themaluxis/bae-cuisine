@@ -110,11 +110,12 @@ class SyncService : IntentService("toque-synchro") {
         /**
          * Alarme quotidienne de 3 h 30. APP-M1 : au démarrage du robot l'horloge peut encore être en
          * 1970 ; 3 h 30 calculé ce jour-là est « passé » dès la mise à l'heure, et l'alarme partait
-         * aussitôt (synchro au démarrage, parfois pendant une cuisson). Sur une horloge pas crédible on
+         * aussitôt (synchro au démarrage, parfois pendant une cuisson). Pareil pour une horloge remise à la
+         * dernière heure connue, en retard de toute la nuit. Tant que l'heure n'est pas confirmée on
          * ne programme rien : `TimeSync` rappelle cette fonction une fois l'heure réglée.
          */
         fun schedule(c: Context) {
-            if (System.currentTimeMillis() < TimeSync.MIN_PLAUSIBLE_MS) return
+            if (!TimeSync.trusted) return
             val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val pi = PendingIntent.getBroadcast(c, 0, Intent(c, SyncAlarm::class.java), PendingIntent.FLAG_UPDATE_CURRENT)
             val cal = Calendar.getInstance().apply {

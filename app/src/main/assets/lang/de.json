@@ -1,5 +1,13 @@
 {
   "_name": "Deutsch",
+  "Heure non confirmée par le réseau : vérifiez le Wi-Fi.": "Uhrzeit nicht vom Netzwerk bestätigt: WLAN prüfen.",
+  "Heure pas encore confirmée par le réseau · fuseau %s (%s)": "Uhrzeit noch nicht vom Netzwerk bestätigt · Zeitzone %s (%s)",
+  "Bol retiré": "Mixtopf entfernt",
+  "Bol retiré : pause": "Mixtopf entfernt: Pause",
+  "Bol retiré : pause.": "Mixtopf entfernt: Pause.",
+  "Remettez le bol et verrouillez le couvercle": "Mixtopf wieder einsetzen und Deckel verriegeln",
+  "Cookomix": "Cookomix",
+  "Cuisine": "Küche",
   "Chercher en parlant, faire écrire ou modifier une recette. Il faut votre propre clé API (payante chez le fournisseur). Partent chez lui, seulement quand vous le demandez : votre voix, votre demande et la recette à modifier. Les réglages proposés sont limités par les sécurités du robot et à vérifier avant de lancer.": "Sprechend suchen, ein Rezept schreiben oder ändern lassen. Du brauchst einen eigenen API-Key (beim Anbieter kostenpflichtig). Nur auf deine Anfrage gehen an ihn: deine Stimme, deine Anfrage und das zu ändernde Rezept. Die vorgeschlagenen Einstellungen sind durch die Sicherheitsregeln des Roboters begrenzt und vor dem Start zu prüfen.",
   "%d g · %s": "%d g · %s",
   "Connectez le robot au Wi-Fi de la maison dans Réglages › Connexion.": "Verbinde den Roboter unter Einstellungen › Verbindung mit dem WLAN.",

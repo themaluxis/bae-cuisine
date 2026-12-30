@@ -196,6 +196,9 @@
   const FILTERS = [
     { id: "o-mc", group: "origine", label: "Monsieur Cuisine (d'origine)", short: "Monsieur Cuisine", test: (r) => r.origin === "mc" },
     { id: "o-bae", group: "origine", label: "Sélection Bae", test: (r) => r.origin === "bae" },
+    { id: "o-ckx", group: "origine", label: "Cookomix", test: (r) => r.origin === "ckx" },
+    { id: "o-mealie", group: "origine", label: "Mealie", test: (r) => r.origin === "mealie" },
+    { id: "o-commu", group: "origine", label: "Communauté Toque", test: (r) => r.origin === "commu" },
     { id: "o-moi", group: "origine", label: "Créées par moi", test: (r) => r.origin === "moi" },
     { id: "o-import", group: "origine", label: "Importées du web", short: "Importées", test: (r) => r.origin === "import" },
     { id: "t20", group: "temps", label: "20 min ou moins", short: "≤ 20 min", test: (r) => r.minutes > 0 && r.minutes <= 20 },
@@ -237,8 +240,8 @@
     S.all = list.map((r) => Object.assign(r, {
       tN: norm(r.title), kw: norm((r.keywords || "") + " " + (r._ingTxt || "") + " " + r.title + " " + r.cuisine), tagsN: (r.tags || []).map(norm),
       ingN: " " + norm((r.keywords || "") + " " + (r._ingTxt || "") + " " + r.title) + " ",
-      // d'où vient la recette : Monsieur Cuisine (Lidl, d'origine), sélection Bae, créée par moi, importée du web
-      origin: /^web-/.test(r.id) ? "mc" : /^(perso|monde)-/.test(r.id) ? "bae" : (r.tags || []).some((t) => norm(t) === "importee") ? "import" : "moi",
+      // d'où vient la recette : Monsieur Cuisine (Lidl, d'origine), sélection Bae, Cookomix, Mealie, communauté, créée par moi, importée du web
+      origin: /^web-/.test(r.id) ? "mc" : /^(perso|monde)-/.test(r.id) ? "bae" : /^ckx-/.test(r.id) ? "ckx" : /^mealie-/.test(r.id) ? "mealie" : /^toqueapp-/.test(r.id) ? "commu" : (r.tags || []).some((t) => norm(t) === "importee") ? "import" : "moi",
     }));
     S.byId = new Map(S.all.map((r) => [r.id, r]));
     applyDiet();
@@ -640,7 +643,7 @@
         h("button", { class: "link", onclick: () => { draft.length = 0; refresh(); } }, T("Tout effacer"))),
       h("a", { class: "link small", href: "#profil" }, T("Régime, allergies et aliments exclus : Mon profil")),
       ...Object.entries(FGROUPS).map(([g, G]) => h("div", { class: "fgroup" }, h("span", { class: "eyebrow" }, T(G.label), hint[G.mode] ? h("span", { class: "muted" }, " · " + hint[G.mode]) : null),
-        h("div", { class: "chips wrap" }, FILTERS.filter((f) => f.group === g).map((f) => h("button", { class: "chip", "data-f": f.id, "aria-pressed": String(draft.includes(f.id)), onclick: () => toggle(f) }, T(f.label)))))),
+        h("div", { class: "chips wrap" }, FILTERS.filter((f) => f.group === g && (!/^o-(ckx|mealie|commu)$/.test(f.id) || draft.includes(f.id) || S.all.some(f.test))).map((f) => h("button", { class: "chip", "data-f": f.id, "aria-pressed": String(draft.includes(f.id)), onclick: () => toggle(f) }, T(f.label)))))),
       h("div", { class: "cta-bar" }, apply),
       h("div", { class: "cta-space" }),
     ];

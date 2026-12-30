@@ -7,7 +7,10 @@ import app.toque.core.i18n.tr
 import app.toque.core.i18n.trKey
 import app.toque.core.json.list
 import app.toque.core.json.obj
+import app.toque.core.mealie.MealieRecipes
+import app.toque.core.recipes.CookomixCatalog
 import app.toque.core.recipes.SearchIndex
+import app.toque.core.site.ToqueCommunity
 import app.toque.recipes.RecipeRepo
 import app.toque.ui.Icon
 import app.toque.ui.MainActivity
@@ -56,9 +59,15 @@ object Filters {
             Item("batch", "listes", trKey("Batch cooking")) { e -> e.tags.any { it.equals("batch cooking", true) } },
             Item("bae", "origine", trKey("Sélection Bae")) { it.id.startsWith("perso-") || it.id.startsWith("monde-") },
             Item("mc", "origine", trKey("Monsieur Cuisine")) { it.id.startsWith("web-") },
+            Item("ckx", "origine", trKey("Cookomix")) { it.id.startsWith(CookomixCatalog.ID_PREFIX) },
+            Item("mealie", "origine", trKey("Mealie")) { MealieRecipes.isMealie(it.id) },
+            Item("commu", "origine", trKey("Communauté Toque")) { it.id.startsWith(ToqueCommunity.ID_PREFIX) },
             Item("moi", "origine", trKey("Créées par moi")) { it.id.startsWith("user-") },
         )
     }
+
+    /** Origines que la personne a ajoutées elle-même : dès qu'il y en a une, la liste propose de trier par origine. */
+    val added = setOf("ckx", "mealie", "commu")
 
     fun accept(repo: RecipeRepo, chosen: Set<String>): ((SearchIndex.Entry) -> Boolean)? {
         if (chosen.isEmpty()) return null

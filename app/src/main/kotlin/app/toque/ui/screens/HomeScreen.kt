@@ -162,7 +162,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         a.openRecipe(id)
     }
 
-    private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
+    private fun greeting(): String = if (!app.toque.TimeSync.trusted) tr("Bonjour") else when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
         in 5..11 -> tr("Bonjour")
         in 12..17 -> tr("Bon après-midi")
         else -> tr("Bonsoir")

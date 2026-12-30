@@ -406,9 +406,12 @@ class CookEngine(
         wStep = r.step; wPhase = r.phase
     }
 
+    /** La base signale « couvercle ouvert » aussi quand le bol est retiré : le message dit lequel des deux. */
+    private fun lidPause(s: Snapshot) = if (s.bowlRemoved) tr("Bol retiré : pause.") else tr("Couvercle ouvert : pause.")
+
     private fun cookingTick(r: Run, dt: Long) {
         val m = steps[r.step].machine ?: return enter(r.step + 1, true)
-        if (lidOpen) { motorOff(); r.phase = PAUSED; r.message = tr("Couvercle ouvert : pause."); return }
+        if (lidOpen) { motorOff(); r.phase = PAUSED; r.message = lidPause(snap); return }
         if (m.program == StepProgram.TURBO) return turboTick(r, m)
         // Démarrage envoyé, aucune réponse (COOK-B16) : on n'attend pas pour toujours. L'arrêt part d'abord
         // (`motorOff`, programme encore à notre nom), pour qu'un démarrage accepté en retard soit coupé.
@@ -436,7 +439,7 @@ class CookEngine(
                 r.remaining = (r.jobMs - s.elapsedMs).coerceAtLeast(0)
                 motorOff()
                 r.phase = PAUSED
-                r.message = if (s.lidOpen || s.pauseReason == "LID") tr("Couvercle ouvert : pause.") else tr("Interrompu par la sécurité du robot.")
+                r.message = if (s.lidOpen || s.pauseReason == "LID") lidPause(s) else tr("Interrompu par la sécurité du robot.")
                 driver.journal('A', "sécurité", "cuisson : étape ${r.step + 1} suspendue par le contrôleur (${s.pauseReason.ifEmpty { "?" }})")
             }
             JobState.FINISHED -> if (r.jobSawActive || now - r.jobAcceptedAt > START_TIMEOUT_MS) {
@@ -600,8 +603,9 @@ class CookEngine(
             r.pulsesLeft = pulses(m)
             r.turboOffAt = NEVER
         }
-        if (lidOpen) { r.phase = PAUSED; r.message = tr("Couvercle ouvert : ferme-le pour continuer."); motorOff(); return }
+        // Le bol d'abord : sans lui, la base dit aussi le couvercle ouvert.
         if (!bowl) { r.phase = PAUSED; r.message = tr("Bol absent."); motorOff(); return }
+        if (lidOpen) { r.phase = PAUSED; r.message = tr("Couvercle ouvert : ferme-le pour continuer."); motorOff(); return }
         // Safety.kt juge sur la température RÉELLE du contenu (bol déjà chaud avant la recette, par ex.)
         val hotNow = tempC >= Limits.HOT_C
         if (m.program == StepProgram.TURBO && hotNow) {

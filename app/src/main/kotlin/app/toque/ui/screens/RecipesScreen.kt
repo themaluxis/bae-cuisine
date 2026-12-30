@@ -211,19 +211,28 @@ class RecipesScreen(a: MainActivity, private val focusSearch: Boolean = false, s
         // comptages faits à part : l'écran s'ouvre sans attendre
         searchExec.execute {
             val rule = Filters.accept(repo, set)
+            val items = Filters.items(repo)
+            val origins = items.filter { it.group == "origine" }
             val all = repo.shown().let { l -> if (rule == null) l else l.filter(rule) }
+            // nombre par origine : les autres filtres comptent, pas l'origine déjà choisie
+            val others = Filters.accept(repo, set - origins.map { it.id })
+            val open = repo.shown().filter { (f.theme.isEmpty() || it.theme == f.theme) && (f.cuisine.isEmpty() || it.cuisine == f.cuisine) &&
+                (f.plat.isEmpty() || it.plat == f.plat) && (others == null || others(it)) }
+            val from = if (origins.none { o -> o.id in Filters.added && (o.id in set || repo.shown().any(o.test)) }) emptyList()
+                else listOf(Triple("", "", open.size)) + origins.map { o -> Triple(o.id, o.label, open.count(o.test)) }.filter { it.third > 0 || it.first in set }
             val inTheme = all.filter { f.theme.isEmpty() || it.theme == f.theme }
             val by = inTheme.groupBy { it.cuisine }.map { it.key to it.value.size }.filter { it.first.isNotEmpty() }.sortedByDescending { it.second }
             val here = inTheme.filter { f.cuisine.isEmpty() || it.cuisine == f.cuisine }
             val plats = here.groupBy { it.plat }.map { it.key to it.value.size }.filter { it.first.isNotEmpty() }.sortedByDescending { it.second }
-            val labels = Filters.items(repo).filter { it.id in set }.map { it.id to tr(it.label) }
-            view.post { if (gen == chipsGeneration) drawChips(inTheme.size, by, here.size, plats, labels) }
+            val labels = items.filter { it.id in set }.map { it.id to tr(it.label) }
+            view.post { if (gen == chipsGeneration) drawChips(inTheme.size, by, here.size, plats, labels, from) }
         }
     }
 
     private var chipsGeneration = 0
 
-    private fun drawChips(total: Int, by: List<Pair<String, Int>>, here: Int, plats: List<Pair<String, Int>>, labels: List<Pair<String, String>>) {
+    private fun drawChips(total: Int, by: List<Pair<String, Int>>, here: Int, plats: List<Pair<String, Int>>, labels: List<Pair<String, String>>,
+        from: List<Triple<String, String, Int>>) {
         Ui.chipText(filterBtn).text = if (chosen.isEmpty()) tr("Filtres") else tr("Filtres · %d", chosen.size)
         themes.removeAllViews()
         for ((label, t) in listOf(tr("Tout") to "", tr("Salé") to "Salé", tr("Sucré") to "Sucré")) {
@@ -236,8 +245,7 @@ class RecipesScreen(a: MainActivity, private val focusSearch: Boolean = false, s
         }
         byCuisine = by
         cuisines.removeAllViews()
-        fun cuisine(label: String, value: String, n: Int) {
-            val on = filter.cuisine == value
+        fun line(label: String, on: Boolean, n: Int, pick: () -> Unit) {
             val row = Ui.horizontal(c, Gravity.CENTER_VERTICAL)
             row.setPadding(Ui.u(12), 0, Ui.u(10), 0)
             row.background = Ui.pressable(Ui.round(if (on) Ui.ACCENT_BG else 0, 14f), 14f)
@@ -245,8 +253,21 @@ class RecipesScreen(a: MainActivity, private val focusSearch: Boolean = false, s
             row.addView(Ui.text(c, "$n", 15f, Ui.TEXT2))
             row.isClickable = true
             row.contentDescription = label
-            row.setOnClickListener { set(filter.copy(cuisine = value, plat = "")) }
+            row.setOnClickListener { pick() }
             cuisines.addView(row, LinearLayout.LayoutParams(Ui.MATCH, Ui.u(48)))
+        }
+        fun cuisine(label: String, value: String, n: Int) = line(label, filter.cuisine == value, n) { set(filter.copy(cuisine = value, plat = "")) }
+        fun head(t: String) = cuisines.addView(Ui.text(c, t, 15f, Ui.TEXT2, Ui.MEDIUM), Ui.lp(l = 12, t = 8, b = 4))
+        if (from.isNotEmpty()) {
+            val ids = from.map { it.first }.filter { it.isNotEmpty() }
+            head(tr("Origine"))
+            for ((id, label, n) in from) line(if (id.isEmpty()) tr("Tout") else tr(label), if (id.isEmpty()) ids.none { it in chosen } else id in chosen, n) {
+                chosen.removeAll(ids.toSet())
+                if (id.isNotEmpty()) chosen += id
+                buildChips()
+                search()
+            }
+            head(tr("Cuisine"))
         }
         cuisine(tr("Toutes"), "", total)
         for ((k, n) in byCuisine) cuisine(tr(k), k, n)

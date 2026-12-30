@@ -1,5 +1,13 @@
 {
   "_name": "English",
+  "Heure non confirmée par le réseau : vérifiez le Wi-Fi.": "Time not confirmed by the network: check the Wi-Fi.",
+  "Heure pas encore confirmée par le réseau · fuseau %s (%s)": "Time not yet confirmed by the network · time zone %s (%s)",
+  "Bol retiré": "Bowl removed",
+  "Bol retiré : pause": "Bowl removed: paused",
+  "Bol retiré : pause.": "Bowl removed: paused.",
+  "Remettez le bol et verrouillez le couvercle": "Put the bowl back and lock the lid",
+  "Cookomix": "Cookomix",
+  "Cuisine": "Cuisine",
   "Chercher en parlant, faire écrire ou modifier une recette. Il faut votre propre clé API (payante chez le fournisseur). Partent chez lui, seulement quand vous le demandez : votre voix, votre demande et la recette à modifier. Les réglages proposés sont limités par les sécurités du robot et à vérifier avant de lancer.": "Search by speaking, have a recipe written or changed. You need your own API key (paid at the provider). Sent to them, only when you ask: your voice, your request and the recipe to change. The suggested settings are limited by the robot's safety rules and are to be checked before starting.",
   "%d g · %s": "%d g · %s",
   "Connectez le robot au Wi-Fi de la maison dans Réglages › Connexion.": "Connect the robot to the home Wi-Fi in Settings › Connection.",

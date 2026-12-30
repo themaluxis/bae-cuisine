@@ -1092,7 +1092,8 @@ class SettingsScreen(a: MainActivity, private val page: String? = null) : Screen
     private fun refreshTime(message: String? = null) {
         val zone = TimeSync.current()
         val mode = if (a.prefs.timeZone == ZoneLookup.AUTO) tr("automatique") else tr("choisi à la main")
-        timeText.text = tr("Il est %s · fuseau %s (%s)", TimeSync.clock(), zone.replace('_', ' '), mode) +
+        timeText.text = (if (!TimeSync.trusted) tr("Heure pas encore confirmée par le réseau · fuseau %s (%s)", zone.replace('_', ' '), mode)
+            else tr("Il est %s · fuseau %s (%s)", TimeSync.clock(), zone.replace('_', ' '), mode)) +
             (message?.let { "\n" + it } ?: "")
     }
 

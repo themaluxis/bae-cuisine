@@ -51,6 +51,22 @@ object Http {
 
     var userAgent = "BaeCuisine (Android; +https://github.com/rhaiza93/bae-cuisine)"
 
+    /** Heure d'un serveur (en-tête Date, 0 si absente), sans lire la réponse ni suivre un portail de connexion. */
+    fun serverDate(url: String, timeoutMs: Int): Long {
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = timeoutMs
+            c.readTimeout = timeoutMs
+            c.instanceFollowRedirects = false
+            c.useCaches = false
+            c.setRequestProperty("User-Agent", userAgent)
+            if (c.responseCode != 204) throw IOException(tr("réponse %d du serveur", c.responseCode))
+            return c.date
+        } finally {
+            c.disconnect()
+        }
+    }
+
     fun get(url: String, headers: Map<String, String> = emptyMap(), timeoutMs: Int = 15_000, maxBytes: Int = 1024 * 1024): Response {
         val c = URL(url).openConnection() as HttpURLConnection
         try {

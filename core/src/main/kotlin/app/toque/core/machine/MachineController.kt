@@ -571,7 +571,7 @@ class MachineController(
             lastLidOpen = t.lidOpen
             lidChangedAtMs = now
             if (t.lidOpen) {
-                emit(EventType.LID_OPENED, tr("Couvercle ouvert"))
+                emit(EventType.LID_OPENED, if (t.bowlPresent) tr("Couvercle ouvert") else tr("Bol retiré"))
                 onLidOpened(now)
             } else {
                 emit(EventType.LID_CLOSED, tr("Couvercle fermé"))
@@ -798,7 +798,7 @@ class MachineController(
     private fun onLidOpened(now: Long) {
         turboStartedAt = null
         val j = job ?: return
-        if (j.state == JobState.RUNNING || j.state == JobState.STARTING) pauseJob(j, PauseReason.LID, now)
+        if (j.state == JobState.RUNNING || j.state == JobState.STARTING) pauseJob(j, PauseReason.LID, now, if (latest?.bowlPresent == false) tr("Bol retiré") else null)
     }
 
     // ------------------------------------------------------------------ transport
@@ -991,7 +991,8 @@ class MachineController(
             if (v.isEmpty()) v += Violation("stale", tr("Pas de mesure récente de la base"))
             return v
         }
-        if (t.lidOpen) v += Violation("lid", tr("Fermez et verrouillez le couvercle"))
+        if (t.lidOpen) v += Violation("lid",
+            if (t.bowlPresent) tr("Fermez et verrouillez le couvercle") else tr("Remettez le bol et verrouillez le couvercle"))
         if (t.errorDetected) v += Violation("board_error", codec.errorMessage(t.errorCode))
         if (config.requireBowl && !t.bowlPresent) v += Violation("bowl", tr("Bol non détecté"))
         return v

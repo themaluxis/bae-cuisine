@@ -657,7 +657,7 @@ class MainActivity : Activity() {
             EventType.JOB_STARTED -> cue(Sounds.Cue.START)
             EventType.JOB_FINISHED -> if (WebControl.phase().isEmpty()) cue(Sounds.Cue.DONE)
             EventType.FAULT -> { cue(Sounds.Cue.ALARM); toast(e.message, Ui.DANGER) }
-            EventType.LID_OPENED -> if (snapshot.busy || snapshot.state != null) toast(tr("Couvercle ouvert : pause"), Ui.WARN)
+            EventType.LID_OPENED -> if (snapshot.busy || snapshot.state != null) toast(if (snapshot.bowlRemoved) tr("Bol retiré : pause") else tr("Couvercle ouvert : pause"), Ui.WARN)
             EventType.JOB_PAUSED -> { cue(Sounds.Cue.PAUSE); if (e.message != PauseReason.USER.label) toast(e.message, Ui.WARN) }
             EventType.TURBO_END -> toast(e.message, Ui.TEXT2)
             else -> Unit
@@ -1095,9 +1095,9 @@ class MainActivity : Activity() {
 
         /** MotionEvent.AXIS_SCROLL (API 26), valeur fixe pour Android 6. */
         private const val AXIS_SCROLL = 26
-        /** Heure affichée ; le fuseau peut changer en cours de route (réglage automatique). */
         private const val MICROPHONE_REQUEST = 41
 
-        fun now(): String = SimpleDateFormat("HH:mm", I18n.locale).apply { timeZone = java.util.TimeZone.getDefault() }.format(Date())
+        /** Heure affichée (« --:-- » tant qu'elle n'est pas sûre). */
+        fun now(): String = app.toque.TimeSync.clock()
     }
 }
