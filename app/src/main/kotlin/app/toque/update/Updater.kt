@@ -24,7 +24,7 @@ import java.security.SecureRandom
 import javax.net.ssl.SSLException
 
 /**
- * Mises à jour de Bae Cuisine depuis les versions publiées sur GitHub (rhaiza93/bae-cuisine).
+ * Mises à jour de Bae Cuisine depuis les versions publiées sur GitHub (themaluxis/bae-cuisine).
  * Toutes les méthodes sont bloquantes : à appeler hors du fil de l'interface.
  */
 class Updater(private val context: Context) {

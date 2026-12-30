@@ -25,6 +25,26 @@ téléphone de la maison ouvre son adresse et le pilote. Gratuit, sans pub, sans
 
 ⭐ **Si Bae te plaît, mets une étoile au dépôt** : c'est ce qui le fait connaître aux autres propriétaires du robot.
 
+## Ce que cette version personnelle ajoute
+
+Branche `perso` de `themaluxis/bae-cuisine`, partie de Bae 1.8.0, avec 32 PR en attente de `rhaiza93/bae-cuisine`.
+Version `1.8.0.1`, numéro interne 100 : elle s'installe par-dessus Toque 0.17.0, et ses mises à jour viennent de ce
+dépôt-ci. Rien de ce qui suit n'a encore été essayé sur un robot.
+
+| Ajout | Au départ | Contacte |
+|---|---|---|
+| Recettes Cookomix, d'après [MrCuisineConnectCookomix](https://github.com/aguiran/MrCuisineConnectCookomix) | à lancer dans les réglages | cookomix.com |
+| Portions : quantités, œufs et cuillères recalculés dans les étapes | actif | personne |
+| Écran Wi-Fi avec reconnexion | actif | personne |
+| Home Assistant (MQTT), **lecture seule** | coupé | ton serveur MQTT |
+| Mealie, lecture seule | coupé | ton serveur Mealie |
+| Recettes de la communauté toqueapp.org, sans compte | coupé | toqueapp.org |
+| Assistant IA et recherche vocale, avec ta propre clé (payant chez le fournisseur) | coupé | OpenAI ou Mistral |
+
+Les réglages des recettes importées sont à vérifier sur le robot avant le premier lancement. Portions, Wi-Fi, Home
+Assistant, Mealie, communauté et IA viennent de [Toque](https://github.com/Wuki60/MrCuisineVibeConnect) (MIT ;
+assistant IA par @relecand).
+
 ## La démo en 30 secondes
 
 [![Démo : le robot et le téléphone](docs/video/apercu.webp)](docs/video/bae-cuisine-demo.mp4)
@@ -72,7 +92,7 @@ les révisions A1, B2, C3, D4 et E5 du Connect SKMC 1200. Vos retours sont les b
 | Connect SKMC 1200 **C3** | ✅ testée | ✅ testé |
 | Connect SKMC 1200 **D4** (carte `spm188a`) | ✅ testée (robot du projet, firmware 4923) | ✅ testé de bout en bout, avec le TWRP standard |
 | Connect SKMC 1200 **E5** | ✅ testée | ✅ testé |
-| Connect **SKMC 1100 A1** | non testée | ⚠️ Toque y reconstruit TWRP : faites le root avec le [guide de Toque](https://github.com/Wuki60/MrCuisineVibeConnect), puis installez Bae avec `tools\install-robot.ps1` |
+| Connect **SKMC 1100 A1** | non testée sur le robot (correctifs de Toque repris : arrêt de lame, vitesse affichée, mixage chaud dès 55 °C) | ⚠️ Toque y reconstruit TWRP : faites le root avec le [guide de Toque](https://github.com/Wuki60/MrCuisineVibeConnect), puis installez Bae avec `tools\install-robot.ps1` |
 | **Smart** SKMS 1200 | ❌ | ❌ |
 
 Tests du 29/11/2026. La sauvegarde du robot reste obligatoire : l'assistant la fait avant toute écriture.

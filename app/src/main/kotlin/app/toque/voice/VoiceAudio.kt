@@ -65,6 +65,10 @@ internal object VoiceAudio {
                     mic.startRecording()
                     if (mic.recordingState == AudioRecord.RECORDSTATE_RECORDING) return mic
                 }
+            } catch (_: SecurityException) {
+                // Micro refusé (accord retiré entre-temps) : aucune fréquence ne passera.
+                runCatching { candidate?.release() }
+                return null
             } catch (_: Exception) {
                 // Essayer la fréquence suivante si ce pilote ne prend pas celle-ci.
             }

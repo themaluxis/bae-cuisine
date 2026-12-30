@@ -47,7 +47,7 @@ sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d
 
 if [ -z "$APK" ]; then
   APK="${TMPDIR:-/tmp}/BaeCuisine-latest.apk"
-  REL=$(curl -fsSL https://api.github.com/repos/rhaiza93/bae-cuisine/releases/latest) || die "GitHub injoignable."
+  REL=$(curl -fsSL https://api.github.com/repos/themaluxis/bae-cuisine/releases/latest) || die "GitHub injoignable."
   URL=$(printf '%s' "$REL" | grep -o '"browser_download_url": *"[^"]*BaeCuisine-[^"]*\.apk"' | head -n 1 | sed 's/.*"\(https[^"]*\)"/\1/')
   [ -n "$URL" ] || die "Dernière version introuvable sur GitHub."
   SUMS=$(printf '%s' "$REL" | grep -o '"browser_download_url": *"[^"]*/SHA256SUMS"' | head -n 1 | sed 's/.*"\(https[^"]*\)"/\1/')

@@ -1127,7 +1127,7 @@ class SettingsScreen(a: MainActivity, private val page: String? = null) : Screen
         val installed = tr("Version installée : %s", updater.installedVersion)
         updText.setTextColor(if (upd == Upd.ERROR) Ui.WARN else if (upd == Upd.AVAILABLE) Ui.TEXT else Ui.TEXT2)
         updText.text = when (upd) {
-            Upd.IDLE -> installed + "\n" + tr("Les nouvelles versions sont publiées sur GitHub (rhaiza93/bae-cuisine). Le robot doit être sur le Wi-Fi.")
+            Upd.IDLE -> installed + "\n" + tr("Les nouvelles versions sont publiées sur GitHub (themaluxis/bae-cuisine). Le robot doit être sur le Wi-Fi.")
             Upd.CHECKING -> installed + "\n" + tr("Recherche sur GitHub…")
             Upd.UP_TO_DATE -> installed + "\n" + tr("Bae Cuisine est à jour.")
             Upd.AVAILABLE -> installed + "\n" + tr("Nouvelle version disponible : %s", r?.version) + notes(r)
