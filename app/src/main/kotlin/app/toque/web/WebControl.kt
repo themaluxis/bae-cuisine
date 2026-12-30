@@ -37,6 +37,8 @@ object WebControl {
     /** Téléphones appairés (gardés après un redémarrage). */
     fun devices(): List<Pairing.Device> = pairing?.devices() ?: emptyList()
     fun revoke(id: String) { pairing?.revoke(id) }
+    /** Codes faux reçus depuis la dernière ouverture de l'appairage (cf. `Pairing.suspectAttempts`). */
+    val suspectAttempts: Int get() = pairing?.suspectAttempts ?: 0
 
     /** Prévenu (fil principal) à chaque changement d'état ou de code. */
     var onChange: (() -> Unit)? = null

@@ -58,6 +58,7 @@ class WebCook(private val app: ToqueApp, publish: (String) -> Unit) {
         override fun saveUser(r: Recipe) = app.recipes.saveUser(r)
         override fun deleteUser(id: String) = app.recipes.deleteUser(id)
         override fun userIds(): List<String> = app.recipes.userIds()
+        override fun favoriteIds(): List<String> = app.recipes.favoriteIds()
     }
 
     val service = WebService(engine, recipes, UserStore(File(app.filesDir, "web-donnees.json"), asyncWrites = true),

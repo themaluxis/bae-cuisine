@@ -2,6 +2,7 @@ package app.toque.web
 
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.BufferedReader
@@ -13,7 +14,8 @@ import java.net.Socket
 class WebServerTest {
     private val limiter = RateLimiter()
     private val pairing = Pairing(limiter)
-    private val hub = EventHub()
+    private var now = 1_000_000L
+    private val hub = EventHub(clock = { now })
     private val router = ApiRouter(FakeBackend(), pairing, limiter, hub)
     private var server: WebServer? = null
     private val clients = ArrayList<Socket>()
@@ -132,6 +134,67 @@ class WebServerTest {
         repeat(WebServer.TRIAGE_WORKERS) { connect(port) }   // muettes : passent par le tri
         Thread.sleep(150)
         assertEquals(WebServer.MAX_TRIAGE_PER_IP, server!!.triaging())
+    }
+
+    /** Un téléphone en veille garde ses flux morts : après MIN_AGE_MS, le plus ancien de cet appareil cède sa place. */
+    @Test fun anOldStreamOfTheSameDeviceMakesRoomForANewOne() {
+        val a = Socket(); val b = Socket(); val c = Socket()
+        assertTrue(hub.reserve("ip1", a))
+        assertTrue(hub.reserve("ip1", b))
+        assertFalse("flux récents : pas de chasse entre onglets", hub.reserve("ip1", c))
+        now += EventHub.MIN_AGE_MS
+        assertTrue("le plus ancien flux de cet appareil est fermé", hub.reserve("ip1", c))
+        assertTrue(a.isClosed)
+        assertFalse(b.isClosed)
+        assertEquals(EventHub.MAX_PER_DEVICE, hub.count())
+    }
+
+    @Test fun aFullHubClosesTheOldestStream() {
+        val s = (0 until EventHub.MAX_STREAMS).map { Socket().also { x -> assertTrue(hub.reserve("ip$it", x)) } }
+        assertFalse(hub.reserve("ip-new", Socket()))
+        now += EventHub.MIN_AGE_MS
+        assertTrue(hub.reserve("ip-new", Socket()))
+        assertTrue(s[0].isClosed)
+        assertEquals(EventHub.MAX_STREAMS, hub.count())
+    }
+
+    /** Le fil d'un flux fermé pour faire de la place s'arrête tout de suite (sinon les fils s'accumulent). */
+    @Test fun anEvictedStreamThreadStopsAtOnce() {
+        val srv = java.net.ServerSocket(0)
+        try {
+            val client = Socket("127.0.0.1", srv.localPort).also { clients += it }
+            val side = srv.accept().also { clients += it }
+            assertTrue(hub.reserve("ip1", side))
+            val t = Thread { hub.serve(side) }.apply { isDaemon = true; start() }
+            Thread.sleep(100)
+            now += EventHub.MIN_AGE_MS
+            assertTrue(hub.reserve("ip1", Socket()))
+            assertTrue(hub.reserve("ip1", Socket()))
+            t.join(2000)
+            assertFalse("fil arrêté", t.isAlive)
+            assertTrue(client.isConnected)
+        } finally {
+            srv.close()
+        }
+    }
+
+    /** Un appareil non appairé ne chasse jamais le flux d'un téléphone appairé. */
+    @Test fun anUnpairedDeviceNeverEvictsAPairedStream() {
+        val paired = (0 until EventHub.MAX_STREAMS).map { Socket().also { x -> assertTrue(hub.reserve("ip$it", x, paired = true)) } }
+        now += EventHub.MIN_AGE_MS
+        assertFalse(hub.reserve("intrus", Socket(), paired = false))
+        assertTrue(paired.none { it.isClosed })
+        // un appairé trouve encore sa place (flux ancien d'un autre appairé)
+        assertTrue(hub.reserve("ip-new", Socket(), paired = true))
+    }
+
+    /** Un téléphone appairé reprend la place d'un flux non appairé, même récent. */
+    @Test fun aPairedPhoneTakesThePlaceOfAnUnpairedStream() {
+        val free = (0 until EventHub.MAX_STREAMS).map { Socket().also { x -> assertTrue(hub.reserve("ip$it", x, paired = false)) } }
+        assertTrue(hub.reserve("phone", Socket(), paired = true))
+        assertTrue(free[0].isClosed)
+        // un non appairé ne chasse un autre non appairé qu'après MIN_AGE_MS
+        assertFalse(hub.reserve("intrus", Socket(), paired = false))
     }
 
     @Test fun aSilentClientIsClosedByTheTriage() {

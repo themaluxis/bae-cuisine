@@ -87,6 +87,63 @@ class ApiRouterTest {
         assertEquals(null, router.refuseBeforeBody(head("/api/control", token = pair())))
     }
 
+    private fun events(token: String?, ip: String): Socket {
+        val s = Socket()
+        val r = router.handle(Request("GET", "/api/events", if (token != null) mapOf("t" to token) else emptyMap(),
+            hashMapOf("host" to "192.168.1.20:8080"), ByteArray(0), ip), s)
+        assertTrue(r.sse)
+        return s
+    }
+
+    /** Retirer un appareil ferme son flux en direct (et la priorité d'appairé qu'il gardait). */
+    @Test fun revokingADeviceClosesItsLiveStream() {
+        val a = pair(ip = "10.0.0.5"); val b = pair(ip = "10.0.0.6")
+        val sa = events(a, "10.0.0.5"); val sb = events(b, "10.0.0.6"); val sc = events(null, "10.0.0.7")
+        assertEquals(3, hub.count())
+        // retiré depuis un autre téléphone
+        val idA = json(req("GET", "/api/devices", token = b))["devices"].let { (it as List<*>).map { d -> (d as Map<*, *>) } }.first { it["self"] == false }["id"] as String
+        assertEquals(200, req("POST", "/api/devices/revoke", "{\"id\":\"$idA\"}", token = b).status)
+        assertEquals(2, hub.count())
+        assertTrue("flux de l'appareil retiré fermé", sa.isClosed)
+        assertFalse(sb.isClosed); assertFalse(sc.isClosed)
+        // « me déconnecter »
+        assertEquals(200, req("POST", "/api/pair/forget", "{}", token = b).status)
+        assertTrue(sb.isClosed)
+        assertEquals(1, hub.count())
+        // retiré depuis l'écran du robot (Pairing.revoke direct)
+        val c = pair(ip = "10.0.0.8")
+        val s2 = events(c, "10.0.0.8")
+        pairing.revoke(pairing.devices().single().id)
+        assertTrue(s2.isClosed)
+        assertFalse(sc.isClosed)
+    }
+
+    /** Gestion des appareils depuis le téléphone : liste (dernière utilisation, « ce téléphone »), retrait, « me déconnecter ». */
+    @Test fun devicesCanBeListedRevokedAndLeft() {
+        assertEquals(401, req("GET", "/api/devices").status)
+        val a = pair("10.0.0.5")
+        val b = pair("10.0.0.6")
+        val list = json(req("GET", "/api/devices", token = a))["devices"] as List<*>
+        assertEquals(2, list.size)
+        val me = list.map { it.obj() }.single { it["self"] == true }
+        val other = list.map { it.obj() }.single { it["self"] == false }
+        assertTrue(me.containsKey("lastUsedAt") && me.containsKey("createdAt"))
+        assertEquals(400, req("POST", "/api/devices/revoke", "{\"id\":\"x\"}", token = a).status)
+        assertEquals(200, req("POST", "/api/devices/revoke", "{\"id\":\"${other["id"]}\"}", token = a).status)
+        assertEquals(401, req("GET", "/api/devices", token = b).status)
+        assertEquals(200, req("POST", "/api/pair/forget", "{}", token = a).status)
+        assertEquals(401, req("GET", "/api/devices", token = a).status)
+        assertTrue(backend.journal.lines.any { it.tag == "appairage" && it.msg.contains("retiré") })
+    }
+
+    /** Une rafale de codes faux depuis une adresse ne remplit pas le journal (une ligne par minute). */
+    @Test fun wrongCodesAreLoggedOncePerMinutePerAddress() {
+        pairing.open()
+        val before = backend.journal.lines.size
+        repeat(Pairing.FREE_FAILS) { req("POST", "/api/pair", "{\"code\":\"abcdef\"}", ip = "10.0.0.9") }
+        assertEquals(1, backend.journal.lines.size - before)
+    }
+
     @Test fun foreignHostRefused() {
         assertEquals(421, req("GET", "/api/info", host = "evil.example").status)
         assertEquals(421, req("GET", "/", host = "").status)

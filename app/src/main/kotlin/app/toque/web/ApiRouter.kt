@@ -24,6 +24,9 @@ class ApiRouter(
 ) {
     private val alerts = HashMap<String, Long>()
 
+    // un appareil retiré (téléphone, écran du robot) ou expiré perd aussitôt ses flux en direct
+    init { pairing.onRevoked = { id -> hub.closeDevice(id) } }
+
     /**
      * Refus **dès l'en-tête**, avant de lire le moindre octet du corps : une commande (POST /api/…, hors appairage
      * et envoi d'APK, qui ont leurs propres contrôles) d'un appareil non appairé reçoit son 401 tout de suite.
@@ -83,12 +86,29 @@ class ApiRouter(
         if (!WebSecurity.isJson(req.header("content-type"))) return Response.error(415, tr("JSON attendu."))
         if (limiter.limited("post:$ip", 90, 60_000)) return Response.error(429, tr("Trop de commandes : réessaie dans une minute."))
         if (p == "/api/pair") return pair(ip, parseBody(req.body))
-        if (!pairing.authorized(req.header("authorization"))) {
+        val auth = req.header("authorization")
+        if (!pairing.authorized(auth)) {
             alertOnce("401:$ip", "commande refusée : appareil non appairé ($ip)")
             return Response.error(401, tr("Appaire d'abord ce téléphone avec le code affiché sur le robot."))
         }
         // corps analysé seulement pour un téléphone appairé
-        return postAuthed(req, p, parseBody(req.body))
+        val body = parseBody(req.body)
+        when (p) {
+            "/api/pair/forget" -> {
+                val name = pairing.deviceOf(auth)   // le flux en direct de l'appareil se ferme avec lui (onRevoked)
+                pairing.revokeToken(auth)
+                backend.journal.add('I', "appairage", "téléphone retiré par lui-même : ${name ?: ip}")
+                return Response.json(200, mapOf("ok" to true))
+            }
+            "/api/devices/revoke" -> {
+                val id = body["id"] as? String ?: ""
+                val d = pairing.devices().firstOrNull { it.id == id } ?: return Response.error(400, tr("Appareil inconnu"))
+                pairing.revoke(d.id)
+                backend.journal.add('I', "appairage", "téléphone retiré depuis ${pairing.deviceOf(auth) ?: ip} : ${d.name}")
+                return Response.json(200, mapOf("ok" to true))
+            }
+        }
+        return postAuthed(req, p, body)
     }
 
     private fun get(req: Request, p: String, socket: Socket?): Response? {
@@ -113,8 +133,11 @@ class ApiRouter(
                 return Response(200, img.type, img.bytes ?: ByteArray(0)).with("Cache-Control", "public, max-age=86400")
             }
             p == "/api/events" -> {
-                // refus AVANT le 200 : l'appli voit une vraie erreur et reste en interrogation au lieu d'osciller
-                if (socket == null || !hub.reserve(req.ip, socket)) return Response.error(503, tr("Trop de flux en direct."))
+                // refus AVANT le 200 (aucune place libre, ni flux assez ancien à fermer) : l'appli voit une vraie
+                // erreur et retente plus tard, au lieu d'osciller. Jeton en paramètre (?t=…) : EventSource n'envoie
+                // pas d'en-tête ; un appareil non appairé garde le flux, mais ne chasse jamais celui d'un téléphone appairé
+                val device = pairing.deviceIdOf(req.header("authorization")) ?: req.query["t"]?.let { pairing.deviceIdOf("Bearer $it") }
+                if (socket == null || !hub.reserve(req.ip, socket, device != null, device)) return Response.error(503, tr("Trop de flux en direct."))
                 return Response(200, sse = true)
             }
             p == "/api/state" -> return Response.json(200, backend.state())
@@ -125,10 +148,25 @@ class ApiRouter(
             p == "/api/news" -> return Response.json(200, backend.news(), req)
         }
         if (!p.startsWith("/api/logs") && p != "/api/history" && p != "/api/reminders" && p != "/api/notes" &&
-            p != "/api/update"
+            p != "/api/update" && p != "/api/devices" && p != "/api/export"
         ) return null
-        if (!pairing.authorized(req.header("authorization"))) return Response.error(401, tr("Appaire d'abord ce téléphone avec le code affiché sur le robot."))
+        val auth = req.header("authorization")
+        if (!pairing.authorized(auth)) return Response.error(401, tr("Appaire d'abord ce téléphone avec le code affiché sur le robot."))
         return when (p) {
+            // appareils appairés, vus du téléphone : dernière utilisation, « ce téléphone », délai d'expiration
+            "/api/devices" -> {
+                val me = pairing.deviceIdOf(auth)
+                Response.json(200, mapOf("devices" to pairing.devices().map {
+                    linkedMapOf("id" to it.id, "name" to it.name, "createdAt" to it.createdAt, "lastUsedAt" to it.lastUsedAt, "self" to (it.id == me))
+                }, "expireDays" to Pairing.EXPIRE_MS / 86_400_000L), req)
+            }
+            // Export des données de l'utilisateur : un fichier JSON à garder (lecture seule, rien n'est importé)
+            "/api/export" -> {
+                val data = backend.export() ?: return Response.error(501, tr("Export indisponible."))
+                val name = "bae-cuisine-donnees-" + SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(clock())) + ".json"
+                Response(200, Response.JSON, Json.write(data, true).toByteArray(Charsets.UTF_8))
+                    .with("Content-Disposition", "attachment; filename=\"$name\"").with("Cache-Control", "no-store")
+            }
             "/api/history" -> Response.json(200, backend.history(), req)
             "/api/notes" -> Response.json(200, backend.notes(), req)   // notes personnelles : téléphone appairé
             "/api/reminders" -> Response.json(200, backend.reminders(), req)
@@ -164,7 +202,8 @@ class ApiRouter(
                 Response.json(200, mapOf("token" to r.token))
             }
             Pairing.Result.Wrong -> {
-                backend.journal.add('A', "appairage", "essai refusé depuis $ip : code incorrect")
+                // une ligne par minute et par adresse : une rafale de codes faux ne remplit pas le journal
+                alertOnce("pair-wrong:$ip", "appairage : code incorrect depuis $ip")
                 Response.error(403, tr("Code incorrect : regarde l'écran du robot."))
             }
             is Pairing.Result.Wait -> {
