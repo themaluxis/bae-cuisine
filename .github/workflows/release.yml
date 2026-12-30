@@ -1,11 +1,11 @@
 # Publishes a Bae best bae cuisine release automatically when versionName changes in app/build.gradle.kts.
-# Robots then find it in Settings › Updates. Runs only in the repository that distributes the releases (or one whose
-# variable BAE_PUBLISH is 1): on a fork, a push to main publishes nothing.
+# Robots then find it in Settings › Updates. Personal version: published from the branch `perso` of
+# themaluxis/bae-cuisine only, the repository that Releases.kt reads.
 name: Publish a release
 
 on:
   push:
-    branches: [main]
+    branches: [perso]
   workflow_dispatch:
 
 permissions:
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   release:
-    if: github.repository == 'rhaiza93/bae-cuisine' || vars.BAE_PUBLISH == '1'
+    if: github.repository == 'themaluxis/bae-cuisine' && github.ref == 'refs/heads/perso'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -58,13 +58,12 @@ jobs:
         run: |
           v="${{ steps.version.outputs.name }}"
           cp app/build/outputs/apk/release/app-release.apk "BaeCuisine-$v.apk"
-          # Windows install wizard: double-click "Installer Bae.cmd" after unzipping.
-          zip -r BaeCuisine-Installeur.zip "Installer Bae.cmd" tools/setup tools/robot tools/install-robot.ps1 tools/install-robot.sh tools/restore-robot.ps1 tools/robot-model.ps1 AGENTS.md docs/INSTALLATION.md docs/INSTALLATION.fr.md docs/INSTALLATION-SMART.fr.md -x "tools/setup/*.tests.ps1"
+          # No Windows install wizard here: it downloads the official APK of rhaiza93/bae-cuisine.
           prev=$(git describe --tags --abbrev=0 2>/dev/null || true)
-          if [ -n "$prev" ]; then range="$prev..HEAD"; else range="HEAD"; fi
+          if [ -n "$prev" ]; then range="$prev..HEAD"; else range="-n 15 HEAD"; fi   # no tag yet: not the whole history
           git log --no-merges --pretty='- %s' $range > notes.md
           # checksums published with the release (install-robot.sh compares the downloaded APK with them),
           # and the signing certificate, to compare with the one of the APK installed on the robot
-          sha256sum "BaeCuisine-$v.apk" BaeCuisine-Installeur.zip > SHA256SUMS
+          sha256sum "BaeCuisine-$v.apk" > SHA256SUMS
           { echo; echo "Certificat de signature : $(keytool -printcert -jarfile "BaeCuisine-$v.apk" | grep -m1 'SHA256:' | sed 's/.*SHA256: *//')"; } >> notes.md
-          gh release create "v$v" "BaeCuisine-$v.apk" BaeCuisine-Installeur.zip SHA256SUMS --title "Bae best bae cuisine $v" --notes-file notes.md --target "$GITHUB_SHA"
+          gh release create "v$v" "BaeCuisine-$v.apk" SHA256SUMS --title "Bae best bae cuisine $v" --notes-file notes.md --target "$GITHUB_SHA"
