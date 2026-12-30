@@ -104,6 +104,11 @@ object Limits {
     const val MAX_SPEED_REVERSE = 3
     const val MAX_SPEED_KNEAD = 4
     const val HOT_C = 60
+    /**
+     * Seuil de la question « mixage chaud » : un palier sous [HOT_C]. Une base qui mesure par paliers (SKMC 1100 A1 :
+     * 50, 55, 60 °C) annonce 55 °C jusqu'à 59 °C (correctif de Toque, issue #100).
+     */
+    const val HOT_BLEND_C = 55
     const val MAX_MS_HIGH_SPEED = 15 * 60_000L    // vitesse > 6
     const val MAX_MS_DEFAULT = 99 * 60_000L
     const val MAX_MS_KNEAD = 120_000L
@@ -276,6 +281,12 @@ data class HeatState(
     /** Contenu chaud au sens des règles : mesuré chaud, ou présumé chaud. */
     val hot: Boolean get() = mayBeHot || (measuredC != null && measuredC >= Limits.HOT_C)
 
+    /** Mixer vite demande un accord : mesuré à [Limits.HOT_BLEND_C] ou plus, ou présumé chaud. */
+    val hotToBlend: Boolean get() = mayBeHot || blendC != null
+
+    /** Température à citer dans la question du mixage chaud, ou `null` quand seule la présomption parle. */
+    val blendC: Int? get() = measuredC?.takeIf { it >= Limits.HOT_BLEND_C }
+
     /** Température à citer dans un refus, ou `null` quand seule la présomption parle. */
     val shownC: Int? get() = measuredC?.takeIf { it >= Limits.HOT_C }
 
@@ -367,8 +378,8 @@ object SafetyPolicy {
             v += Violation("accessory_speed", tr("%s : vitesse %d maximum", accessory.label, accessory.maxSpeed))
         if (accessory == Accessory.WHISK && kind == JobKind.TURBO)
             v += Violation("accessory_turbo", tr("Pas de Turbo avec le fouet"))
-        if (kind != JobKind.TURBO && heat.hot && setting.speed >= 4 && !hotBlendConfirmed)
-            v += Violation(HOT_BLEND, heat.shownC?.let {
+        if (kind != JobKind.TURBO && heat.hotToBlend && setting.speed >= 4 && !hotBlendConfirmed)
+            v += Violation(HOT_BLEND, heat.blendC?.let {
                 if (codec.temperatureReliable) tr("Contenu chaud (%d °C) : confirmez le mixage à vitesse %d", it, setting.speed)
                 else tr("Contenu chaud (au moins %d °C) : confirmez le mixage à vitesse %d", it, setting.speed)
             } ?: tr("Le bol a chauffé et cette base ne mesure pas le refroidissement : confirmez le mixage à vitesse %d", setting.speed))

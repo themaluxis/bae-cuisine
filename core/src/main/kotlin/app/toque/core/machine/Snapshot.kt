@@ -206,6 +206,8 @@ data class Snapshot(
     val busy: Boolean get() = running || state == JobState.PAUSED || turboActive
     /** Contenu à traiter comme chaud : mesuré chaud, ou présumé chaud faute de mesure exploitable. */
     val hot: Boolean get() = contentMayBeHot || (hasSample && actualTempC >= Limits.HOT_C)
+    /** Mixer vite demandera un accord : un palier plus tôt que [hot] (cf. [Limits.HOT_BLEND_C]). */
+    val hotToBlend: Boolean get() = contentMayBeHot || (hasSample && actualTempC >= Limits.HOT_BLEND_C)
 
     /**
      * Ce que les règles doivent savoir de la chaleur du contenu, d'après ce cliché.

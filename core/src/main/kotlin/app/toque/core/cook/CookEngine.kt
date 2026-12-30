@@ -614,7 +614,7 @@ class CookEngine(
             else tr("Turbo refusé : contenu à au moins %d °C (60 °C maximum). Vide le bol ou attends qu'il refroidisse, puis touche Reprendre.", tempC)
             return
         }
-        if ((s.hot || (hotNow && m.program != StepProgram.TURBO && m.tempC == 0 && (m.program == StepProgram.KNEAD || m.speed >= 4))) && !consentFor(r, i)) {
+        if ((s.hot || (tempC >= Limits.HOT_BLEND_C && m.program != StepProgram.TURBO && m.tempC == 0 && (m.program == StepProgram.KNEAD || m.speed >= 4))) && !consentFor(r, i)) {
             r.phase = PAUSED; r.hotPause = true; motorOff()
             r.message = if (m.program == StepProgram.TURBO) TURBO_HOT_MESSAGE else HOT_MESSAGE
             return

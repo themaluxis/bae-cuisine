@@ -113,6 +113,15 @@ class Telemetry(
      */
     val motorStopped: Boolean
         get() = !motorOn && if (reportedSpeedLevel >= 0) reportedSpeedLevel == 0 else actualRpm == 0
+
+    /**
+     * Niveau de vitesse montré : celui du régime mesuré, ou la vitesse demandée que la base renvoie (octet 6)
+     * quand la lame tourne sans régime mesuré (SKMC 1100 A1). Sans cela, l'écran disait « lame arrêtée » lame en
+     * marche. Affichage seulement : l'arrêt se juge sur [motorStopped], jamais sur ce niveau.
+     */
+    val shownSpeedLevel: Int
+        get() = if (reportedSpeedLevel < 0 && motorOn && actualRpm == 0 && targetSpeedLevelSigned > 0)
+            targetSpeedLevelSigned.coerceAtMost(10) else actualSpeedLevel
     val hex: String get() = app.toque.core.protocol.hex(raw)
 
     /**

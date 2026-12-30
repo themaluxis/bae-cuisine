@@ -247,7 +247,7 @@ class ManualScreen(a: MainActivity, preset: app.toque.core.recipes.StepMachine? 
 
         val v = SafetyPolicy.checkJob(spec(), a.snapshot.heat, a.codec)
             .filter { it.code != SafetyPolicy.HOT_BLEND }
-        hint.text = v.firstOrNull()?.message ?: if (a.snapshot.hot && speed >= 4) tr("Contenu chaud : confirmation demandée") else ""
+        hint.text = v.firstOrNull()?.message ?: if (a.snapshot.hotToBlend && speed >= 4) tr("Contenu chaud : confirmation demandée") else ""
         Ui.setButtonEnabled(startBtn, v.isEmpty())
     }
 
@@ -298,7 +298,7 @@ class ManualScreen(a: MainActivity, preset: app.toque.core.recipes.StepMachine? 
     private fun refreshHintOnly() {
         val v = SafetyPolicy.checkJob(spec(), a.snapshot.heat, a.codec)
             .filter { it.code != SafetyPolicy.HOT_BLEND }
-        hint.text = v.firstOrNull()?.message ?: if (a.snapshot.hot && speed >= 4) tr("Contenu chaud : confirmation demandée") else ""
+        hint.text = v.firstOrNull()?.message ?: if (a.snapshot.hotToBlend && speed >= 4) tr("Contenu chaud : confirmation demandée") else ""
     }
 
     override fun knobStart(): View = timeCard

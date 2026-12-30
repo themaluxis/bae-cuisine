@@ -97,6 +97,8 @@ object StateJson {
             // disent deux choses différentes : celui-ci est la question de sûreté (mesuré chaud OU présumé),
             // l'autre dit seulement s'il n'y a pas de mesure derrière.
             "hot" to s.hot,
+            // Même question pour le mixage rapide, un palier plus tôt (bases à paliers : 55 °C dit jusqu'à 59 °C)
+            "hotToBlend" to s.hotToBlend,
             // Les deux pesées existent-elles : la page s'en sert pour savoir si la balance a de quoi
             // annoncer un poids. Elle n'avertit plus que le « 0 » les détruirait — il ne les touche plus.
             "emptyBowlRefsMeasured" to s.emptyBowlRefsMeasured,

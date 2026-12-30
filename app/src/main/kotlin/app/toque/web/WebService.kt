@@ -255,7 +255,7 @@ class WebService(
         // tombe que sur déclaration **sur le robot**, où l'on voit dans le bol. D'ici on n'y voit pas ; ce
         // qu'on peut donner, c'est un accord pour cette action-ci.
         val hot = ((m.program == StepProgram.MANUAL && m.tempC == 0 && m.speed >= 4) ||
-            m.program == StepProgram.KNEAD || m.program == StepProgram.TURBO) && s.hot
+            m.program == StepProgram.KNEAD || m.program == StepProgram.TURBO) && s.hotToBlend
         val label = str(b["label"]).take(60)
         val text = label.ifEmpty { tr("Réglage manuel") }
         if (!RecipeCleaner.safe(Recipe(id = "manuel", title = "manuel", steps = listOf(Step(text, m))), TEMPS_OK + temps)) return err(400, tr("Réglage hors des limites de sécurité du robot."))

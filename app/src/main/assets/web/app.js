@@ -2508,7 +2508,7 @@
       // Le Turbo sur chaud **présumé** se confirme désormais comme le mixage rapide (robot et page) : le
       // refus sec rendait toute recette à étape Turbo impossible sur une base qui ne mesure rien. Mesuré
       // chaud, en revanche, il reste refusé sec plus bas — un chiffre ne se confirme pas.
-      const hotBlend = (((s.program === "manuel" && !s.tempC && s.speed >= 4) || s.program === "petrir") && !!st.hot)
+      const hotBlend = (((s.program === "manuel" && !s.tempC && s.speed >= 4) || s.program === "petrir") && !!(st.hotToBlend || st.hot))
         || (s.program === "turbo" && !!st.hot && st.tempKnown === false);
       const bowlIs = st.tempKnown !== false ? T("Le bol est encore à {0} °C. ", st.tempC) : T("Le bol est présumé chaud : cette base ne mesure pas sa température. ");
       // la présomption ne se lève que sur le robot, où l'on voit dans le bol : la page dit où

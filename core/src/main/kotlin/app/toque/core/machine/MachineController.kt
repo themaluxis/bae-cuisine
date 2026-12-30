@@ -165,6 +165,9 @@ class ControllerConfig(
 )
 
 /** Écart toléré pour un poids « stable » (la balance compte de 5 en 5 g). */
+/** Attente après un arrêt sur une base du Connect qui n'a jamais mesuré de régime lame (SKMC 1100 A1), comme le Smart. */
+private const val NO_RPM_STOP_SETTLE_MS = 2_000L
+
 private const val STEADY_G = 5
 
 /** Écart en deçà duquel deux poids bruts sont « le même » (cf. `MachineController.observeTare`). */
@@ -428,6 +431,10 @@ class MachineController(
 
     private var lastWire: Setting = Setting.STOP
     private var stopSinceMs: Long? = null
+    /** Dernier échantillon où la base disait la lame en marche (bit moteur ou régime). */
+    private var lastMotionAtMs = Long.MIN_VALUE / 4
+    /** La base a déjà mesuré un régime lame non nul : sinon, le bit moteur est le seul signe d'arrêt. */
+    private var rpmMeasured = false
     private var rampLevel = 0
     private var rampAtMs = 0L
     private var lastLidOpen = false
@@ -527,6 +534,8 @@ class MachineController(
         rxFrames++
         latest = t
         latestAtMs = now
+        if (!t.motorStopped) lastMotionAtMs = now
+        if (t.actualRpm > 0) rpmMeasured = true
         if (t.bowlPresent && t.actualTemperature > 0) probeSeen = true
         pushWeight(t.weight)
         updateHeatPresumption(t, now)
@@ -932,7 +941,7 @@ class MachineController(
             rampAtMs = now
             return target
         }
-        val step = if (heat().hot) (if (config.hotRamp) config.hotRampStepMs else 0L) else config.rampStepMs
+        val step = if (heat().hotToBlend) (if (config.hotRamp) config.hotRampStepMs else 0L) else config.rampStepMs
         if (step <= 0) {
             rampLevel = target.speed
             rampAtMs = now
@@ -1436,10 +1445,14 @@ class MachineController(
      * réémettre la vitesse commandée : son zéro arrive dès la trame d'arrêt, alors que la lame tourne
      * encore. [BoardCodec.stopSettleMs] (2 s sur le Smart, 0 sur le Connect, qui mesure un régime)
      * est le délai que la référence impose dans ce cas.
+     *
+     * Certaines bases du Connect (SKMC 1100 A1, carte spm188a ; correctif de Toque, issue #10) laissent
+     * elles aussi le régime à 0 lame en marche : tant qu'aucun régime n'a été vu, même délai que le Smart.
      */
     private fun motorSettled(now: Long): Boolean {
         val t = latest ?: return false
         if (!t.motorStopped) return false
+        if (!rpmMeasured && now - lastMotionAtMs < NO_RPM_STOP_SETTLE_MS) return false
         if (codec.stopSettleMs <= 0) return true
         val since = stopSinceMs ?: return false
         return now - since >= codec.stopSettleMs
@@ -1614,7 +1627,7 @@ class MachineController(
             tempReliable = codec.temperatureReliable,
             targetTempC = t?.targetTemperature ?: 0,
             rpm = t?.actualRpm ?: 0,
-            speedLevel = t?.actualSpeedLevel ?: 0,
+            speedLevel = t?.shownSpeedLevel ?: 0,
             // Ce que l'utilisateur voit : net vrai moins le zéro logiciel posé par « Zéro ».
             weightG = netWeight(t) - tareOffsetG,
             // La référence de la configuration courante, et non « une référence quelconque » : couvercle

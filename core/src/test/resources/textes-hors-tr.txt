@@ -3,6 +3,4 @@ Chrome.kt	OK
 Chrome.kt	Turbo
 Chrome.kt	${Mcc.celsiusForLevel(s.jobTempLevel)} °C
 Rail.kt	Bae
-ScaleScreen.kt	g
-ScaleScreen.kt	+$g g
 ToolScreens.kt	TX 
