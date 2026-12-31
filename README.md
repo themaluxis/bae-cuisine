@@ -28,7 +28,7 @@ téléphone de la maison ouvre son adresse et le pilote. Gratuit, sans pub, sans
 ## Ce que cette version personnelle ajoute
 
 Branche `perso` de `themaluxis/bae-cuisine`, partie de Bae 1.8.0, avec 32 PR en attente de `rhaiza93/bae-cuisine`.
-Version `1.8.0.2`, numéro interne 101 : elle s'installe par-dessus Toque 0.17.0, et ses mises à jour viennent de ce
+Version `1.8.0.3`, numéro interne 102 : elle s'installe par-dessus Toque 0.17.0, et ses mises à jour viennent de ce
 dépôt-ci. Rien de ce qui suit n'a encore été essayé sur un robot.
 
 | Ajout | Au départ | Contacte |

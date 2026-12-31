@@ -72,11 +72,11 @@ object Http {
         try {
             c.connectTimeout = timeoutMs
             c.readTimeout = timeoutMs
-            c.setRequestProperty("User-Agent", userAgent)
+            c.setRequestProperty("User-Agent", app.toque.core.recipes.Cookomix.userAgent(url, userAgent))
             for ((k, v) in headers) c.setRequestProperty(k, v)
             val code = c.responseCode
             val date = c.date
-            if (code != 200) throw IOException(tr("réponse %d du serveur", code))
+            if (code != 200) throw app.toque.recipes.HttpStatusException(code)
             c.inputStream.use { input ->
                 val out = ByteArrayOutputStream()
                 val buf = ByteArray(8192)

@@ -16,6 +16,8 @@ import app.toque.core.recipes.ReviewMarks
 import app.toque.core.recipes.StepMachine
 import app.toque.core.recipes.StepProgram
 import app.toque.core.recipes.Weigh
+import app.toque.recipes.CookomixSync
+import app.toque.recipes.HttpStatusException
 import app.toque.ui.Icon
 import app.toque.ui.KnobNav
 import app.toque.ui.MainActivity
@@ -222,9 +224,19 @@ class CreateScreen(a: MainActivity, private val edit: Recipe? = null, private va
             status.setTextColor(Ui.TEXT2); status.text = tr("Lecture de la recette…")
             a.hideKeyboard()
             Thread {
+                // déjà synchronisée : on l'ouvre, sans rien demander au site
+                val known = CookomixSync.storedId(a.app, page)?.takeIf { a.app.recipes.getCanonical(it) != null }
+                if (known != null) {
+                    view.post { busy = false; a.closeOverlay(); a.openRecipe(known); a.toast(tr("Cette recette était déjà sur le robot."), Ui.OK) }
+                    return@Thread
+                }
                 val r = try {
                     Cookomix.parse(app.toque.Http.get(page, mapOf("Accept" to "text/html"), timeoutMs = 20_000, maxBytes = 3 * 1024 * 1024).body, page)
-                } catch (e: Exception) { null.also { view.post { busy = false; status.setTextColor(Ui.WARN); status.text = tr("Cookomix ne répond pas : vérifie le Wi-Fi du robot, puis réessaie.") } }; return@Thread }
+                } catch (e: Exception) {
+                    val why = if (e is HttpStatusException) CookomixSync.refusal(e.code) else tr("Cookomix ne répond pas : vérifie le Wi-Fi du robot, puis réessaie.")
+                    view.post { busy = false; status.setTextColor(Ui.WARN); status.text = why }
+                    return@Thread
+                }
                 view.post {
                     busy = false
                     if (r == null) { status.setTextColor(Ui.WARN); status.text = tr("Pas de recette lisible sur cette page."); return@post }

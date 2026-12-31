@@ -59,6 +59,7 @@ class CookRoutesTest {
         override fun deleteUser(id: String) { recipes -= id }
         override fun userIds() = recipes.keys.filter { it.startsWith("user-") }
         override fun favoriteIds() = favs.sorted()
+        override fun cookomixId(page: String) = if (page.endsWith("/recettes/pain-depices-thermomix/")) "ckx-819" else null
     }
 
     private val service = WebService(engine, store, UserStore(File(dir, "web.json")), { snap }, { tares++ })
@@ -731,5 +732,13 @@ class CookRoutesTest {
         assertEquals(listOf("soupe"), (d["favorites"] as List<*>).map { it.obj()["id"] })
         assertNotNull(d["notes"].obj()["soupe"])
         assertFalse("le canal ntfy ne sort pas du robot", body.contains(topic))
+    }
+
+    /** Déjà synchronisée : la recette du robot est rendue, sans requête au site. */
+    @Test fun aSyncedCookomixLinkOpensTheStoredRecipe() {
+        recipes["ckx-819"] = Recipe(id = "ckx-819", title = "Pain d'épices", steps = listOf(Step("Chauffer.", StepMachine(StepProgram.MANUAL, 360, 2, 60))))
+        val r = post("/api/import/cookomix", "{\"url\":\"https://www.cookomix.com/recettes/pain-depices-thermomix/#avis\"}", token())
+        assertEquals(200, r.status)
+        assertEquals("ckx-819", json(r)["existing"])
     }
 }

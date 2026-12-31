@@ -1645,6 +1645,7 @@
           const b = e.currentTarget; if (b.disabled) return; b.disabled = true;
           try {
             const res = await api.post("/api/import/cookomix", { url: ckUrl.value });
+            if (res.existing) { openRecipe(res.existing); toast(T("Cette recette était déjà sur le robot.")); return; }
             const r = res.recipe;
             Object.assign(D, { title: r.title, servings: r.servings || D.servings, totalMinutes: r.totalMinutes || D.totalMinutes,
               ingredients: r.ingredients.map(parseIngredient), steps: r.steps.map((t) => { const m = parseSetting(t); return { text: t, machine: m, needsReview: !!m }; }), imported: true, source: r.source });

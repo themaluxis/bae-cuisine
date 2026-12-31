@@ -112,4 +112,32 @@ class CookomixTest {
         assertEquals(15, Cookomix.minutes("PT15M"))
         assertEquals(0, Cookomix.minutes(""))
     }
+
+    /** Contournement temporaire du 403 : le nom reste, l'adresse du projet part, et pour cookomix.com seulement. */
+    @Test fun onlyCookomixGetsTheShortUserAgent() {
+        val full = "BaeCuisine/1.8.0.3 (Android; +https://github.com/rhaiza93/bae-cuisine)"
+        for (u in listOf("https://www.cookomix.com/recettes/x/", "https://cookomix.com/recettes/x/", "https://www.cookomix.com/wp-content/uploads/a.jpg"))
+            org.junit.Assert.assertEquals("BaeCuisine/1.8.0.3 (Android)", app.toque.core.recipes.Cookomix.userAgent(u, full))
+        for (u in listOf("https://www.monsieur-cuisine.com/", "https://cookomix.com.example.org/", "https://example.org/?u=https://www.cookomix.com/"))
+            org.junit.Assert.assertEquals(full, app.toque.core.recipes.Cookomix.userAgent(u, full))
+    }
+
+    @Test fun aSyncedPageIsFoundByItsLink() {
+        val index = mapOf("pain-depices-thermomix" to "2019-01-07T12:35:42+00:00|ok|ckx-819|1", "autre-thermomix" to "2019|incompatible||1")
+        fun id(u: String) = app.toque.core.recipes.CookomixCatalog.storedId(index, u)
+        org.junit.Assert.assertEquals("ckx-819", id("https://www.cookomix.com/recettes/pain-depices-thermomix/"))
+        org.junit.Assert.assertNull(id("https://www.cookomix.com/recettes/autre-thermomix/"))
+        org.junit.Assert.assertNull(id("https://www.cookomix.com/recettes/inconnue/"))
+    }
+
+    /** Un titre déjà pris par Lidl n'écarte pas la recette Cookomix ; il compte toujours pour la communauté. */
+    @Test fun aCookomixRecipeIsKeptWhenItsTitleIsTaken() {
+        val m = app.toque.core.recipes.StepMachine(app.toque.core.recipes.StepProgram.MANUAL, seconds = 30, speed = 3, tempC = 0)
+        fun r(id: String, title: String) = app.toque.core.recipes.Recipe(id = id, title = title, steps = listOf(app.toque.core.recipes.Step("Mixer", m)))
+        val clean = app.toque.core.recipes.RecipeCleaner
+        val titles = clean.titleKeys(listOf(r("web-1", "Pain d'épices")))
+        val ckx = clean.prepareMore(listOf(r("ckx-819", "Pain d’épices"), r("ckx-2", "Nonnettes")), titles, keepSameTitle = true)
+        org.junit.Assert.assertEquals(listOf("ckx-819", "ckx-2"), ckx.map { it.id })
+        org.junit.Assert.assertEquals(emptyList<String>(), clean.prepareMore(listOf(r("toqueapp-1", "Nonnettes")), titles).map { it.id })
+    }
 }

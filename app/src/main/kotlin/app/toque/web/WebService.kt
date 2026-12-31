@@ -42,6 +42,8 @@ interface RecipeStore {
     fun userIds(): List<String> = emptyList()
     /** Identifiants des recettes favorites. */
     fun favoriteIds(): List<String> = emptyList()
+    /** Recette déjà synchronisée depuis cette page de cookomix.com, ou null. */
+    fun cookomixId(page: String): String? = null
 }
 
 /**
@@ -68,12 +70,16 @@ class WebService(
      * Recette publique de cookomix.com, lue par le robot (le navigateur du téléphone ne peut pas la lire lui-même).
      * Seules les pages /recettes/ de cookomix.com sont demandées ; rien n'est enregistré ici : le téléphone montre
      * la recette dans « Créer une recette », on vérifie, puis l'enregistrement passe par les limites de sécurité.
+     * Déjà synchronisée : son identifiant est rendu (`existing`), sans rien demander au site.
      */
     private fun importCookomix(url: String): WebBackend.Outcome {
         val page = app.toque.core.recipes.Cookomix.normalize(url)
             ?: return err(400, tr("Colle le lien d'une recette cookomix.com (https://www.cookomix.com/recettes/…)."))
+        recipes.cookomixId(page)?.takeIf { recipes.get(it) != null }?.let { return ok("existing" to it) }
         val html = try {
             app.toque.Http.get(page, mapOf("Accept" to "text/html"), timeoutMs = 20_000, maxBytes = 3 * 1024 * 1024).body
+        } catch (e: app.toque.recipes.HttpStatusException) {
+            return err(502, app.toque.recipes.CookomixSync.refusal(e.code))
         } catch (e: Exception) {
             return err(502, tr("Cookomix ne répond pas : vérifie le Wi-Fi du robot, puis réessaie."))
         }

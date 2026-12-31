@@ -32,7 +32,7 @@ class CookomixSync(
     context: Context, private val prefs: Prefs, private val repo: RecipeRepo, private val log: Logbook,
     private val paused: () -> Boolean = { false },
 ) {
-    private val indexFile = File(context.filesDir, "recettes-cookomix.json")
+    private val indexFile = indexFile(context)
     private val fetcher = OnlineSync(context, prefs, repo, log)
 
     /**
@@ -233,12 +233,7 @@ class CookomixSync(
     private fun text(url: String): String =
         String(fetcher.download(url, mapOf("Accept-Language" to "fr-FR"), 4 * 1024 * 1024), Charsets.UTF_8)
 
-    private fun readIndex(): Map<String, String> = try {
-        val r = SafeFile.read(indexFile) { b -> Json.parse(String(b, Charsets.UTF_8)).obj()["recipes"].obj().mapValues { (_, v) -> v?.toString().orEmpty() } }
-        (r as? SafeFile.Loaded.Ok)?.value ?: emptyMap()
-    } catch (_: Exception) {
-        emptyMap()
-    }
+    private fun readIndex(): Map<String, String> = readIndex(indexFile)
 
     private fun writeIndex(index: Map<String, String>) {
         try {
@@ -273,6 +268,23 @@ class CookomixSync(
         private val running = AtomicBoolean(false)
 
         val isRunning: Boolean get() = running.get()
+
+        private fun indexFile(context: Context) = File(context.filesDir, "recettes-cookomix.json")
+
+        private fun readIndex(file: File): Map<String, String> = try {
+            val r = SafeFile.read(file) { b -> Json.parse(String(b, Charsets.UTF_8)).obj()["recipes"].obj().mapValues { (_, v) -> v?.toString().orEmpty() } }
+            (r as? SafeFile.Loaded.Ok)?.value ?: emptyMap()
+        } catch (_: Exception) {
+            emptyMap()
+        }
+
+        /** Le site a répondu, mais pas par la page : le Wi-Fi n'y est pour rien. */
+        fun refusal(code: Int): String =
+            if (code == 404) tr("Cette page n'existe pas sur Cookomix : vérifie le lien.")
+            else tr("Cookomix refuse d'envoyer cette page (réponse %d) : le Wi-Fi du robot n'est pas en cause. Réessaie plus tard.", code)
+
+        /** Recette déjà sur le robot pour cette page de cookomix.com (son identifiant), ou null. */
+        fun storedId(context: Context, page: String): String? = CookomixCatalog.storedId(readIndex(indexFile(context)), page)
 
         /** Dernier message de progression de la synchro en cours (vide sinon). */
         @Volatile var current: String = ""

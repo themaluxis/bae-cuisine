@@ -16,6 +16,7 @@ import app.toque.core.machine.Accessory
 import app.toque.core.machine.JobSpec
 import app.toque.core.machine.Verdict
 import app.toque.core.recipes.Recipe
+import app.toque.recipes.CookomixSync
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -59,6 +60,7 @@ class WebCook(private val app: ToqueApp, publish: (String) -> Unit) {
         override fun deleteUser(id: String) = app.recipes.deleteUser(id)
         override fun userIds(): List<String> = app.recipes.userIds()
         override fun favoriteIds(): List<String> = app.recipes.favoriteIds()
+        override fun cookomixId(page: String): String? = CookomixSync.storedId(app, page)
     }
 
     val service = WebService(engine, recipes, UserStore(File(app.filesDir, "web-donnees.json"), asyncWrites = true),

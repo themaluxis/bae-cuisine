@@ -317,7 +317,7 @@ class RecipeRepo(private val context: Context, private val prefs: Prefs = Prefs(
                 }
                 flush()
             }
-            more(CKX) { RecipeCleaner.prepareMore(it, titles) }
+            more(CKX) { RecipeCleaner.prepareMore(it, titles, keepSameTitle = true) }
             more(COMMUNITY) { b -> RecipeCleaner.prepareMore(b.map { app.toque.core.site.ToqueCommunity.toReview(it) }, titles) }
             // celles du propriétaire : aucune écartée, même si leur titre existe déjà
             more(MEALIE) { RecipeCleaner.prepareOwn(it) }
@@ -743,7 +743,7 @@ class RecipeRepo(private val context: Context, private val prefs: Prefs = Prefs(
     companion object {
         /** Nom du fichier local d'une photo : dernier segment de l'adresse, sans « ?… » (paramètres de Wikimedia). */
         /** À augmenter quand RecipeCleaner, le résumé ou l'index changent : le catalogue est alors préparé à nouveau. */
-        private const val PREPARE_VERSION = 6   // 6 : communauté Toque et Mealie à part ; 5 : « kcal » dans les résumés envoyés au téléphone
+        private const val PREPARE_VERSION = 7   // 7 : Cookomix gardées même si leur titre existe déjà ; 6 : communauté Toque et Mealie à part ; 5 : « kcal » dans les résumés envoyés au téléphone
         private const val TAG_SEP = "\u0001"
         private const val CKX = app.toque.core.recipes.CookomixCatalog.ID_PREFIX
         private const val COMMUNITY = app.toque.core.site.ToqueCommunity.ID_PREFIX

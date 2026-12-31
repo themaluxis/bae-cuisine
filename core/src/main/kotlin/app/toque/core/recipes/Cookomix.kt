@@ -30,6 +30,16 @@ object Cookomix {
         return u.replace("://cookomix.com", "://www.cookomix.com").let { if (it.endsWith("/")) it else "$it/" }
     }
 
+    private val HOST_RE = Regex("""^https?://([a-z0-9-]+\.)?cookomix\.com/""")
+    private val PROJECT_LINK = Regex("""; \+https?://[^)]*""")
+
+    /**
+     * Identifiant envoyé au site. TEMPORAIRE : depuis le 31/12/2026, cookomix.com répond 403 à tout identifiant qui
+     * contient l'adresse du projet Bae. En accord avec son administrateur, d'après le propriétaire de cette version, Bae
+     * s'y annonce toujours sous son nom, mais sans cette adresse. À retirer (rendre [full]) quand le site aura corrigé.
+     */
+    fun userAgent(url: String, full: String): String = if (HOST_RE.containsMatchIn(url)) full.replace(PROJECT_LINK, "") else full
+
     fun parse(html: String, source: String): Imported? {
         val recipe = blocks(html).firstNotNullOfOrNull { findRecipe(it) } ?: return null
         val title = text(recipe["name"]).ifBlank { return null }

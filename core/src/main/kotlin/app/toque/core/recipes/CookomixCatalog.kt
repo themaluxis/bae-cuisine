@@ -139,6 +139,10 @@ object CookomixCatalog {
 
     fun slugOf(url: String): String = url.trimEnd('/').substringAfterLast('/')
 
+    /** Identifiant de la recette déjà synchronisée depuis cette page ; [index] : lignes « date|verdict|identifiant|règles » de la synchro. */
+    fun storedId(index: Map<String, String>, url: String): String? =
+        index[slugOf(url)]?.split('|')?.getOrNull(2)?.takeIf { it.startsWith(ID_PREFIX) }
+
     /** Sitemaps des recettes listés dans l'index (recipe-sitemap1.xml, recipe-sitemap2.xml…). */
     fun recipeSitemaps(indexXml: String): List<String> =
         Regex("<loc>\\s*([^<\\s]+)\\s*</loc>").findAll(indexXml).map { it.groupValues[1] }

@@ -197,11 +197,12 @@ object RecipeCleaner {
     /**
      * Second catalogue (Cookomix), par petits lots pour ne jamais tenir deux catalogues en mémoire (1 Go de RAM) :
      * même nettoyage et mêmes limites, doublons écartés sur le titre seulement. [titles] : clés déjà prises
-     * ([titleKeys] du premier catalogue), complétées ici.
+     * ([titleKeys] du premier catalogue), complétées ici. [keepSameTitle] : un titre déjà pris n'écarte rien (Cookomix :
+     * son « Pain d'épices » n'est pas celui de Lidl), mais compte pour les catalogues suivants.
      */
-    fun prepareMore(batch: List<Recipe>, titles: MutableSet<String>): List<Recipe> = batch.mapNotNull { r0 ->
+    fun prepareMore(batch: List<Recipe>, titles: MutableSet<String>, keepSameTitle: Boolean = false): List<Recipe> = batch.mapNotNull { r0 ->
         val r = try { clean(r0) } catch (_: Exception) { return@mapNotNull null }
-        r.takeIf { keep(it) && titles.add(titleKey(it.title)) }
+        r.takeIf { keep(it) && (titles.add(titleKey(it.title)) || keepSameTitle) }
     }
 
     /**
